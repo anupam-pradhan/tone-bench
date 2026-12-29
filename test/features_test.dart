@@ -1,3 +1,8 @@
+import 'package:tonebench/models/pro_feature.dart';
+import 'package:tonebench/l10n/translations.dart';
+import 'package:tonebench/l10n/tr.dart';
+
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -54,6 +59,7 @@ MeasurementCurve _curve(double Function(double hz) level, {Float64List? snr}) {
 double _bump(double hz) => 8 * math.exp(-math.pow(math.log(hz / 80) / 0.2, 2).toDouble());
 
 void main() {
+  _translationTests();
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => DspEngine.customTarget = null);
 
@@ -256,5 +262,50 @@ void main() {
         );
       }
     }
+  });
+}
+
+/// Every translation keeps the English markers and is complete.
+void _translationTests() {
+  test('all languages translate every text', () {
+    final keys = translations['hi']!.keys.toSet();
+    for (final language in AppLanguage.supported.skip(1)) {
+      final texts = translations[language.code]!;
+      expect(texts.keys.toSet(), keys, reason: language.code);
+      for (final MapEntry(key: english, value: text) in texts.entries) {
+        Set<String> markers(String s) => RegExp(r'\{\w+\}').allMatches(s).map((m) => m[0]!).toSet();
+        expect(text.trim(), isNotEmpty, reason: english);
+        expect(markers(text), markers(english), reason: '${language.code}: $english');
+      }
+    }
+  });
+
+  test('every text in the code has a translation', () {
+    final known = translations['hi']!;
+    final call = RegExp(
+      r"\btr\(\s*((?:(?:'(?:[^'\\]|\\.)*'|"
+      r'"(?:[^"\\]|\\.)*")\s*)+)',
+    );
+    final piece = RegExp(
+      r"'((?:[^'\\]|\\.)*)'|"
+      r'"((?:[^"\\]|\\.)*)"',
+    );
+    final missing = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart') || f.path.contains('l10n')) continue;
+      for (final m in call.allMatches(f.readAsStringSync())) {
+        final text = piece
+            .allMatches(m[1]!)
+            .map((p) => p[1] ?? p[2]!)
+            .join()
+            .replaceAll(r"\'", "'");
+        if (!known.containsKey(text)) missing.add('${f.path}: $text');
+      }
+    }
+    for (final f in ProFeature.values) {
+      if (!known.containsKey(f.title)) missing.add(f.title);
+      if (!known.containsKey(f.description)) missing.add(f.description);
+    }
+    expect(missing, isEmpty);
   });
 }

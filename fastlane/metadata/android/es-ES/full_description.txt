@@ -1,1 +1,21 @@
-ToneBench convierte tu móvil Android en un analizador de audio profesional: RTA FFT, cascada en tiempo real, osciloscopio, barridos senoidales con RT60/EDC, modos de sala, distorsión THD, sonómetro LAeq con registro CSV, ruido muesca para tinnitus y exportación PNG/CSV/FRD. Mira 3 vídeos para desbloquear Pro sin anuncios hoy mismo.
+ToneBench convierte tu teléfono en herramientas para medir sonido. Sin anuncios, sin rastreo, y tu sonido se queda en el teléfono.
+
+VER EL SONIDO EN VIVO
+• Espectro con líneas de promedio y picos
+• Cascada y forma de onda
+• Gráficos a pantalla completa, en vertical u horizontal
+
+MEDIR SALAS Y ALTAVOCES
+• Barrido con control de calidad
+• Tiempo de eco, total y por tono
+
+LEER, AFINAR Y PROBAR
+• Volumen con A, C y Z, y afinador
+• Tonos de prueba, ruido y control de polaridad
+• Resonancias, distorsión, 31 bandas, registro de ruido y RPM
+
+PRO, UN SOLO PAGO
+• Barridos promediados, proyectos, antes y después, informe PDF
+• EQ automático, línea objetivo, grabar y repetir, archivos de audio
+
+Un teléfono no es un sonómetro certificado. Ajústalo con un medidor real para acercarte más.

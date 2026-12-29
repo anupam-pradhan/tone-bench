@@ -1,1 +1,21 @@
-ToneBench traz análise acústica completa no Android: RTA FFT + barras 1/3 oitava, cascata dividida, osciloscópio, varredura senoidal com RT60/EDC, modos da sala, THD/SINAD, medidor SPL/LAeq com log CSV, ruído entalhado para zumbido e exportação PNG/CSV/FRD. Assista 3 vídeos para liberar Pro sem anúncios hoje.
+O ToneBench transforma seu celular em ferramentas para medir som. Sem anúncios, sem rastreamento, e seu som fica no celular.
+
+VEJA O SOM AO VIVO
+• Espectro com linhas de média e picos
+• Cascata e forma de onda
+• Gráficos em tela cheia, na vertical ou horizontal
+
+MEÇA SALAS E CAIXAS
+• Varredura com verificação de qualidade
+• Tempo de eco, geral e por tom
+
+LEIA, AFINE E TESTE
+• Volume com A, C e Z, e afinador
+• Tons de teste, ruído e teste de polaridade
+• Ressonâncias, distorção, 31 bandas, registro de ruído e RPM
+
+PRO, UM SÓ PAGAMENTO
+• Varreduras em média, projetos, antes e depois, relatório PDF
+• EQ automático, linha-alvo, gravar e repetir, arquivos de áudio
+
+Um celular não é um decibelímetro certificado. Ajuste com um medidor real para leituras mais próximas.

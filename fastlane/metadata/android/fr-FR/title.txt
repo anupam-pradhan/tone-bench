@@ -1,1 +1,1 @@
-ToneBench: Analyseur FFT
+ToneBench : analyse du son

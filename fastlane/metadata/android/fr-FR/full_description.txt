@@ -1,1 +1,21 @@
-ToneBench transforme Android en laboratoire acoustique : RTA FFT, cascade temps réel, oscilloscope, sweep sinus avec RT60/EDC, modes de pièce, THD/SINAD, sonomètre LAeq avec enregistreur CSV, bruit notché acouphènes et export PNG/CSV/FRD. 3 vidéos = Pro sans pub aujourd'hui.
+ToneBench transforme votre téléphone en outils de mesure du son. Sans pub, sans pistage, et le son reste sur votre téléphone.
+
+VOIR LE SON EN DIRECT
+• Spectre avec lignes de moyenne et de pics
+• Cascade et forme d’onde
+• Graphiques en plein écran, en portrait ou en paysage
+
+MESURER PIÈCES ET ENCEINTES
+• Balayage avec contrôle de qualité
+• Temps d’écho, global et par hauteur
+
+LIRE, ACCORDER, TESTER
+• Volume avec A, C et Z, accordeur
+• Sons test, bruits et contrôle de polarité
+• Résonances, distorsion, 31 bandes, journal de bruit, tr/min
+
+PRO, UN SEUL PAIEMENT
+• Balayages moyennés, projets, avant et après, rapport PDF
+• EQ automatique, courbe cible, enregistrement et relecture, fichiers audio
+
+Un téléphone n’est pas un sonomètre certifié. Réglez-le avec un vrai appareil pour plus de justesse.
