@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
+
+import 'package:tonebench/models/analyzer_models.dart';
 
 class GeneratedSweep {
   const GeneratedSweep({
@@ -191,8 +192,9 @@ class SignalGenerator {
       final s = math.sin(phase) * env * gain.clamp(0.0, 0.9);
       sweep[i] = s;
 
-      // Time-reversed sweep with -6 dB/octave amplitude weighting for flat deconvolved spectrum
-      final invEnv = math.exp(-(t / durationSec) * lnRatio);
+      // A log sweep spends less time on each higher octave, so the inverse has to
+      // rise by 6 dB per octave for the two to combine into a flat response.
+      final invEnv = math.exp((t / durationSec - 1.0) * lnRatio);
       inverse[n - 1 - i] = math.sin(phase) * env * invEnv;
     }
 
@@ -209,11 +211,7 @@ class SignalGenerator {
     );
   }
 
-  static Uint8List _encodeStereoWav(
-    Float64List mono,
-    int sampleRate,
-    OutputChannel channel,
-  ) {
+  static Uint8List _encodeStereoWav(Float64List mono, int sampleRate, OutputChannel channel) {
     final frames = mono.length;
     final dataBytes = frames * 4; // 2 channels * 2 bytes/sample
     final buffer = ByteData(44 + dataBytes);

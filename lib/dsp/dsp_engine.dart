@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:spectral_scan_pro/dsp/fft.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
+
+import 'package:tonebench/dsp/fft.dart';
+import 'package:tonebench/models/analyzer_models.dart';
 
 class DspEngine {
   DspEngine._();
@@ -23,6 +24,7 @@ class DspEngine {
 
   static final Map<String, Float64List> _windowCache = {};
   static final Map<String, double> _windowGainCache = {};
+  static final Map<String, double> _windowEnbwCache = {};
 
   /// Returns a cached window function of length [size] and stores its coherent gain.
   static Float64List getWindow(int size, WindowType type) {
@@ -40,15 +42,17 @@ class DspEngine {
         WindowType.rectangular => 1.0,
         WindowType.hann => 0.5 * (1.0 - math.cos(x)),
         WindowType.hamming => 0.54 - 0.46 * math.cos(x),
-        WindowType.blackmanHarris => 0.35875 -
-            0.48829 * math.cos(x) +
-            0.14128 * math.cos(2.0 * x) -
-            0.01168 * math.cos(3.0 * x),
-        WindowType.flatTop => 0.21557895 -
-            0.41663158 * math.cos(x) +
-            0.277263158 * math.cos(2.0 * x) -
-            0.083578947 * math.cos(3.0 * x) +
-            0.006947368 * math.cos(4.0 * x),
+        WindowType.blackmanHarris =>
+          0.35875 -
+              0.48829 * math.cos(x) +
+              0.14128 * math.cos(2.0 * x) -
+              0.01168 * math.cos(3.0 * x),
+        WindowType.flatTop =>
+          0.21557895 -
+              0.41663158 * math.cos(x) +
+              0.277263158 * math.cos(2.0 * x) -
+              0.083578947 * math.cos(3.0 * x) +
+              0.006947368 * math.cos(4.0 * x),
       };
       w[i] = v;
       sum += v;
@@ -62,6 +66,21 @@ class DspEngine {
   static double getWindowCoherentGain(int size, WindowType type) {
     getWindow(size, type);
     return _windowGainCache['${size}_${type.name}'] ?? 0.5;
+  }
+
+  /// How much a window widens each bin. Dividing summed bin power by this
+  /// gives the same total level whichever window is chosen.
+  static double getWindowNoiseBandwidth(int size, WindowType type) {
+    return _windowEnbwCache.putIfAbsent('${size}_${type.name}', () {
+      final w = getWindow(size, type);
+      double sum = 0;
+      double squares = 0;
+      for (final v in w) {
+        sum += v;
+        squares += v * v;
+      }
+      return size * squares / (sum * sum);
+    });
   }
 
   /// IEC 61672-1 A-weighting response in dB at frequency [f] Hz.
@@ -138,7 +157,8 @@ class DspEngine {
         db += weightingDb(freq, weighting);
       }
       if (calibration != null && !calibration.isEmpty && i > 0) {
-        db += interpolateCalibration(calibration, freq);
+        // The file lists the microphone's own response, so it is taken away.
+        db -= interpolateCalibration(calibration, freq);
       }
       mags[i] = db.clamp(floorDb, 6.0);
     }
@@ -175,9 +195,7 @@ class DspEngine {
       final hi = (i * factor).ceil().clamp(i, n - 1);
       final count = hi - lo + 1;
       final avgPower = (prefix[hi + 1] - prefix[lo]) / count;
-      out[i] = avgPower > 1e-16
-          ? (10.0 * log10(avgPower)).clamp(floorDb, 6.0)
-          : floorDb;
+      out[i] = avgPower > 1e-16 ? (10.0 * log10(avgPower)).clamp(floorDb, 6.0) : floorDb;
     }
 
     return out;
@@ -226,9 +244,37 @@ class DspEngine {
 
   /// Standard ISO 266 31-band 1/3-octave center frequencies (20 Hz to 20 kHz).
   static const List<double> thirdOctaveCenters = [
-    20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
-    800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000,
-    12500, 16000, 20000,
+    20,
+    25,
+    31.5,
+    40,
+    50,
+    63,
+    80,
+    100,
+    125,
+    160,
+    200,
+    250,
+    315,
+    400,
+    500,
+    630,
+    800,
+    1000,
+    1250,
+    1600,
+    2000,
+    2500,
+    3150,
+    4000,
+    5000,
+    6300,
+    8000,
+    10000,
+    12500,
+    16000,
+    20000,
   ];
 
   /// Aggregates FFT magnitude spectrum into 31 ISO 1/3-octave power bands.
@@ -256,9 +302,7 @@ class DspEngine {
         count++;
       }
       final avgPower = count > 0 ? powerSum / count : 0.0;
-      bands[b] = avgPower > 1e-16
-          ? (10.0 * log10(avgPower)).clamp(floorDb, 6.0)
-          : floorDb;
+      bands[b] = avgPower > 1e-16 ? (10.0 * log10(avgPower)).clamp(floorDb, 6.0) : floorDb;
     }
     return bands;
   }
@@ -292,8 +336,10 @@ class DspEngine {
   }
 
   /// Finds the strongest early reflection between 2.5 ms and 65 ms after the direct arrival.
-  static ({double timeMs, double levelDb, double distanceMeters})?
-      findFirstReflection(Float64List ir, int sampleRate) {
+  static ({double timeMs, double levelDb, double distanceMeters})? findFirstReflection(
+    Float64List ir,
+    int sampleRate,
+  ) {
     if (ir.length < sampleRate * 0.05) return null;
     int peakIdx = 0;
     double peakAbs = 0.0;
@@ -319,20 +365,12 @@ class DspEngine {
     if (peakAbs <= 1e-8 || reflAbs < peakAbs * 0.05) return null;
     final timeMs = ((reflIdx - peakIdx) * 1000.0) / sampleRate;
     final levelDb = 20.0 * log10(reflAbs / peakAbs);
-    return (
-      timeMs: timeMs,
-      levelDb: levelDb,
-      distanceMeters: (timeMs / 1000.0) * 343.0,
-    );
+    return (timeMs: timeMs, levelDb: levelDb, distanceMeters: (timeMs / 1000.0) * 343.0);
   }
 
   /// Summarizes room/speaker frequency response quality from a saved sweep curve.
-  static ({
-    double flatnessDb,
-    double lowExtHz,
-    double worstModeHz,
-    double worstModeDb,
-  }) analyzeRoomResponse(MeasurementCurve curve) {
+  static ({double flatnessDb, double lowExtHz, double worstModeHz, double worstModeDb})
+  analyzeRoomResponse(MeasurementCurve curve) {
     final freqs = curve.frequencies;
     final mags = curve.magnitudesDb;
     if (freqs.length < 4) {
@@ -432,13 +470,7 @@ class DspEngine {
 
   static PeakInfo peakInfoFromFrequency(double freq, double db) {
     if (freq < 16.0) {
-      return PeakInfo(
-        frequency: freq,
-        magnitudeDb: db,
-        noteName: '--',
-        octave: 0,
-        centsOffset: 0,
-      );
+      return PeakInfo(frequency: freq, magnitudeDb: db, noteName: '--', octave: 0, centsOffset: 0);
     }
     final midiFloat = 69.0 + 12.0 * (math.log(freq / 440.0) / math.ln2);
     final midi = midiFloat.round();
@@ -454,7 +486,10 @@ class DspEngine {
     );
   }
 
-  /// Evaluates standard acoustic target curves in dB relative to 1 kHz.
+  /// The user's own target line. The audio engine loads it from storage.
+  static CalibrationProfile? customTarget;
+
+  /// Evaluates target curves in dB relative to 1 kHz.
   static double targetCurveDb(double freq, TargetCurveType type) {
     switch (type) {
       case TargetCurveType.none:
@@ -464,14 +499,16 @@ class DspEngine {
         // Classic gentle downward tilt + modest bass shelf (+4 dB @ 30 Hz, -1 dB @ 10 kHz)
         final logF = log10(freq.clamp(20.0, 20000.0));
         final slope = -1.6 * (logF - 3.0);
-        final bassShelf = freq < 140.0
-            ? 3.2 * (1.0 / (1.0 + math.pow(freq / 70.0, 3.0)))
-            : 0.0;
+        final bassShelf = freq < 140.0 ? 3.2 * (1.0 / (1.0 + math.pow(freq / 70.0, 3.0))) : 0.0;
         return bassShelf + slope;
       case TargetCurveType.xCurve:
         if (freq <= 2000.0) return 0.0;
         final octaves = math.log(freq / 2000.0) / math.ln2;
         return -3.0 * octaves;
+      case TargetCurveType.custom:
+        final own = customTarget;
+        if (own == null) return 0.0;
+        return interpolateCalibration(own, freq) - interpolateCalibration(own, 1000);
     }
   }
 
@@ -548,7 +585,7 @@ class DspEngine {
     required Float64List recorded,
     required Float64List inverseFilter,
     required int sampleRate,
-    int irOutputLength = 16384,
+    int irOutputLength = 32768,
   }) {
     final convLen = FastFFT.nextPowerOf2(recorded.length + inverseFilter.length);
     final recRe = Float64List(convLen);
@@ -598,9 +635,10 @@ class DspEngine {
     return ir;
   }
 
+  static final double _halfBand = math.pow(2.0, -1.0 / 24.0).toDouble();
+
   /// Extracts a clean log-spaced frequency response curve from an impulse response.
-  static ({Float64List frequencies, Float64List magnitudesDb})
-      frequencyResponseFromIr(
+  static ({Float64List frequencies, Float64List magnitudesDb}) frequencyResponseFromIr(
     Float64List ir,
     int sampleRate, {
     int numPoints = 320,
@@ -618,7 +656,7 @@ class DspEngine {
 
     final half = fftSize >> 1;
     final binHz = sampleRate / fftSize;
-    final rawDb = Float64List(half + 1);
+    final power = Float64List(half + 2); // Running total for band averages.
     double refDb = -160.0;
     int refCount = 0;
     double refSum = 0.0;
@@ -626,7 +664,7 @@ class DspEngine {
     for (int i = 0; i <= half; i++) {
       final mag = math.sqrt(re[i] * re[i] + im[i] * im[i]);
       final db = mag > 1e-9 ? 20.0 * log10(mag) : -140.0;
-      rawDb[i] = db;
+      power[i + 1] = power[i] + mag * mag;
       final f = i * binHz;
       if (f >= 500 && f <= 2000) {
         refSum += db;
@@ -643,12 +681,13 @@ class DspEngine {
     for (int i = 0; i < numPoints; i++) {
       final t = i / (numPoints - 1);
       final f = math.pow(10.0, logMin + t * (logMax - logMin)).toDouble();
-      final exactBin = (f / binHz).clamp(1.0, half - 1.0);
-      final b0 = exactBin.floor();
-      final frac = exactBin - b0;
-      double db = rawDb[b0] * (1.0 - frac) + rawDb[b0 + 1] * frac - refDb - 18.0;
+      // Average the energy in a 1/12-octave band around each point.
+      final lo = (f / binHz * _halfBand).round().clamp(1, half);
+      final hi = (f / binHz / _halfBand).round().clamp(lo, half);
+      final mean = (power[hi + 1] - power[lo]) / (hi - lo + 1);
+      double db = (mean > 1e-18 ? 10.0 * log10(mean) : -140.0) - refDb - 18.0;
       if (calibration != null && !calibration.isEmpty) {
-        db += interpolateCalibration(calibration, f);
+        db -= interpolateCalibration(calibration, f);
       }
       outFreqs[i] = f;
       outDb[i] = db.clamp(-100.0, 20.0);
@@ -658,10 +697,7 @@ class DspEngine {
   }
 
   /// Calculates RT60, EDT, C50, and C80 acoustic metrics via Schroeder backward integration.
-  static AcousticMetrics analyzeImpulseResponse(
-    Float64List ir,
-    int sampleRate,
-  ) {
+  static AcousticMetrics analyzeImpulseResponse(Float64List ir, int sampleRate) {
     if (ir.isEmpty) {
       return const AcousticMetrics(
         rt60Ms: 0,

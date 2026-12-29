@@ -1,16 +1,33 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
-import 'package:spectral_scan_pro/dsp/acoustics_lab.dart';
-import 'package:spectral_scan_pro/dsp/demo_signal_source.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/dsp/signal_generator.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
-import 'package:spectral_scan_pro/services/session_logger.dart';
-import 'package:spectral_scan_pro/services/storage_service.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/dsp/acoustics_lab.dart';
+import 'package:tonebench/dsp/audio_clip.dart';
+import 'package:tonebench/dsp/demo_signal_source.dart';
+import 'package:tonebench/dsp/curve_math.dart';
+import 'package:tonebench/dsp/dsp_engine.dart';
+import 'package:tonebench/dsp/signal_generator.dart';
+import 'package:tonebench/dsp/sweep_check.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/services/device_service.dart';
+import 'package:tonebench/services/session_logger.dart';
+import 'package:tonebench/services/storage_service.dart';
+import 'package:tonebench/theme/app_themes.dart';
+
+/// Why the live signal is not coming from the microphone.
+enum MicProblem { denied, unavailable, streamError }
+
+/// The result of one sweep: a saved measurement, or the reason there is none.
+class SweepOutcome {
+  const SweepOutcome.saved(MeasurementCurve this.curve) : failure = null;
+  const SweepOutcome.failed(SweepFailure this.failure) : curve = null;
+
+  final MeasurementCurve? curve;
+  final SweepFailure? failure;
+}
 
 class AudioEngine extends ChangeNotifier {
   AudioEngine() {
@@ -24,6 +41,7 @@ class AudioEngine extends ChangeNotifier {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _generatorPlayer = AudioPlayer();
   final AudioPlayer _sweepPlayer = AudioPlayer();
+  final AudioPlayer _replayPlayer = AudioPlayer();
   final DemoSignalSource _demoSource = DemoSignalSource(sampleRate: sampleRate);
 
   StreamSubscription<Uint8List>? _micSub;
@@ -35,12 +53,13 @@ class AudioEngine extends ChangeNotifier {
   bool _isRunning = false;
   bool _isPaused = false;
   bool _micActive = false;
-  bool _micPermissionDenied = false;
-  String? _statusMessage;
+  MicProblem? _micProblem;
+  bool _disposed = false;
 
   AppSettings _settings = const AppSettings();
   CalibrationProfile? _calibration;
   List<MeasurementCurve> _savedCurves = [];
+  List<MeasurementProject> _projects = [];
   String? _selectedImpulseCurveId;
   String? _diffCurveAId;
   String? _diffCurveBId;
@@ -112,20 +131,46 @@ class AudioEngine extends ChangeNotifier {
   bool _sweepRunning = false;
   double _sweepProgress = 0.0;
   bool _capturingSweep = false;
+  bool _sweepAborted = false;
+  SweepOutcome? _lastSweep;
   final List<double> _sweepRecordedSamples = [];
+
+  // Recording and replay
+  AudioClip? _clip;
+  bool _replaying = false;
+  Timer? _replayTimer;
+  final Stopwatch _replayClock = Stopwatch();
+  int _replayPos = 0;
+  int _replayStart = 0;
+  bool _recordingClip = false;
+  final List<Float32List> _clipBlocks = [];
+  int _clipLength = 0;
 
   // Getters
   bool get initialized => _initialized;
   bool get isRunning => _isRunning;
   bool get isPaused => _isPaused;
   bool get micActive => _micActive;
-  bool get micPermissionDenied => _micPermissionDenied;
-  bool get isDemoActive => _settings.useDemoMode || !_micActive;
-  String? get statusMessage => _statusMessage;
+  MicProblem? get micProblem => _micProblem;
+
+  /// True whenever the screen shows a made-up signal instead of real sound.
+  bool get isDemoActive => !_replaying && (_settings.useDemoMode || !_micActive);
 
   AppSettings get settings => _settings;
   CalibrationProfile? get calibration => _calibration;
   List<MeasurementCurve> get savedCurves => List.unmodifiable(_savedCurves);
+  List<MeasurementProject> get projects => List.unmodifiable(_projects);
+  MeasurementProject? get activeProject {
+    for (final p in _projects) {
+      if (p.id == _settings.activeProjectId) return p;
+    }
+    return null;
+  }
+
+  /// Saved curves in the active project, or all of them when none is active.
+  List<MeasurementCurve> get projectCurves => activeProject == null
+      ? savedCurves
+      : _savedCurves.where((c) => c.projectId == activeProject!.id).toList();
   String? get selectedImpulseCurveId => _selectedImpulseCurveId;
   String? get diffCurveAId => _diffCurveAId;
   String? get diffCurveBId => _diffCurveBId;
@@ -171,6 +216,7 @@ class AudioEngine extends ChangeNotifier {
 
   bool get sweepRunning => _sweepRunning;
   double get sweepProgress => _sweepProgress;
+  SweepOutcome? get lastSweep => _lastSweep;
 
   MeasurementCurve? get activeImpulseCurve {
     if (_savedCurves.isEmpty) return null;
@@ -191,42 +237,27 @@ class AudioEngine extends ChangeNotifier {
     if (_initialized) return;
     _settings = await StorageService.loadSettings();
     _calibration = await StorageService.loadCalibration();
+    DspEngine.customTarget = await StorageService.loadTarget();
     _savedCurves = await StorageService.loadCurves();
     _allocateSpectrumBuffers(_settings.fftSize);
 
-    // Seed an example room sweep measurement on first launch so Impulse & Compare are immediately useful.
-    if (_savedCurves.isEmpty) {
-      final demoIr = _demoSource.generateDemoImpulseResponse();
-      final fr = DspEngine.frequencyResponseFromIr(demoIr, sampleRate);
-      final metrics = DspEngine.analyzeImpulseResponse(demoIr, sampleRate);
-      final seedCurve = MeasurementCurve(
-        id: 'seed_room_baseline',
-        name: 'Reference Room (Demo)',
-        timestamp: DateTime.now(),
-        colorValue: AppThemes.curvePalette[1],
-        frequencies: fr.frequencies,
-        magnitudesDb: fr.magnitudesDb,
-        impulseResponse: demoIr,
-        sampleRate: sampleRate,
-        channel: OutputChannel.both,
-        visible: false,
-        sourceLabel: 'Demo Sweep',
-        metrics: metrics,
-      );
-      _savedCurves = [seedCurve];
-      _selectedImpulseCurveId = seedCurve.id;
-    } else if (activeImpulseCurve != null) {
-      _selectedImpulseCurveId = activeImpulseCurve!.id;
-    }
+    _projects = await StorageService.loadProjects();
+    _selectedImpulseCurveId = activeImpulseCurve?.id;
 
     _initialized = true;
     try {
       await _generatorPlayer.setReleaseMode(ReleaseMode.loop);
     } catch (_) {}
 
-    // Auto-start cleanly (uses mic if granted, seamlessly runs Demo Mode otherwise).
-    await start();
+    DeviceService.setKeepScreenOn(_settings.keepScreenOn);
+    // The microphone question waits until onboarding has explained it.
+    if (_settings.hasSeenOnboarding) await start();
     notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   void _allocateSpectrumBuffers(int fftSize) {
@@ -243,7 +274,6 @@ class AudioEngine extends ChangeNotifier {
     if (_isRunning) return;
     _isRunning = true;
     _isPaused = false;
-    _statusMessage = null;
 
     if (!_settings.useDemoMode) {
       await _tryStartMicrophone();
@@ -253,10 +283,7 @@ class AudioEngine extends ChangeNotifier {
 
     _lastFrameTime = DateTime.now();
     _frameTimer?.cancel();
-    _frameTimer = Timer.periodic(
-      const Duration(milliseconds: 33),
-      (_) => _processFrame(),
-    );
+    _frameTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _processFrame());
     notifyListeners();
   }
 
@@ -270,23 +297,25 @@ class AudioEngine extends ChangeNotifier {
   }
 
   Future<void> handleLifecycleChange(bool inBackground) async {
+    if (inBackground && _sweepRunning) _sweepAborted = true;
+    if (inBackground && _replaying) pauseReplay();
+    if (inBackground && _settings.autoReleaseMicInBackground) _finishRecording();
     if (inBackground && _settings.autoReleaseMicInBackground) {
       await _stopMicrophone();
       _frameTimer?.cancel();
       _stopDemoFeed();
       notifyListeners();
     } else if (!inBackground && _isRunning) {
-      if (!_settings.useDemoMode && !_micActive) {
+      if (_replaying) {
+        // Stay on the clip.
+      } else if (!_settings.useDemoMode && !_micActive) {
         await _tryStartMicrophone();
       } else if (_settings.useDemoMode) {
         _startDemoFeed();
       }
       _lastFrameTime = DateTime.now();
       _frameTimer?.cancel();
-      _frameTimer = Timer.periodic(
-        const Duration(milliseconds: 33),
-        (_) => _processFrame(),
-      );
+      _frameTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _processFrame());
       notifyListeners();
     }
   }
@@ -296,50 +325,104 @@ class AudioEngine extends ChangeNotifier {
     try {
       final hasPerm = await _recorder.hasPermission();
       if (!hasPerm) {
-        _micPermissionDenied = true;
+        _micProblem = MicProblem.denied;
         _micActive = false;
-        _statusMessage = 'Mic unavailable — running live Demo Signal';
         _startDemoFeed();
         return;
       }
 
-      const config = RecordConfig(
+      final config = RecordConfig(
+        device: await _chosenInputDevice(),
         encoder: AudioEncoder.pcm16bits,
         sampleRate: sampleRate,
         numChannels: 1,
         autoGain: false,
         echoCancel: false,
         noiseSuppress: false,
+        androidConfig: AndroidRecordConfig(
+          audioSource: await _chosenAudioSource(),
+          // The phone-call link of a headset would cut everything above 8 kHz
+          // and take a Bluetooth speaker out of music mode.
+          manageBluetooth: false,
+        ),
       );
 
       final stream = await _recorder.startStream(config);
-      _micPermissionDenied = false;
+      _micProblem = null;
       _micActive = true;
-      _statusMessage = null;
 
       await _micSub?.cancel();
       _micSub = stream.listen(
         _ingestPcm16Bytes,
         onError: (_) {
           _micActive = false;
-          _statusMessage = 'Mic stream error — switched to Demo Signal';
+          _micProblem = MicProblem.streamError;
+          _sweepAborted = true;
           _startDemoFeed();
           notifyListeners();
         },
         onDone: () {
           if (_isRunning && !_settings.useDemoMode && _micActive) {
             _micActive = false;
+            _micProblem = MicProblem.streamError;
+            _sweepAborted = true;
+            _startDemoFeed();
             notifyListeners();
           }
         },
       );
     } catch (_) {
       _micActive = false;
-      _statusMessage = kIsWeb
-          ? 'Browser mic blocked — running Demo Signal'
-          : 'Mic unavailable — running Demo Signal';
+      _micProblem = MicProblem.unavailable;
       _startDemoFeed();
     }
+  }
+
+  /// Android phones often adjust the level or remove noise by default.
+  Future<AndroidAudioSource> _chosenAudioSource() async {
+    if (!_settings.rawMicrophone) return AndroidAudioSource.defaultSource;
+    // Without raw sound, the speech recognition source is the least processed.
+    return await DeviceService.supportsRawMicrophone() == false
+        ? AndroidAudioSource.voiceRecognition
+        : AndroidAudioSource.unprocessed;
+  }
+
+  Future<InputDevice?> _chosenInputDevice() async {
+    if (_settings.inputDeviceId.isEmpty) return null;
+    for (final d in await listInputDevices()) {
+      if (d.id == _settings.inputDeviceId) return d;
+    }
+    return null; // Unplugged: let the phone choose until it is back.
+  }
+
+  Future<List<InputDevice>> listInputDevices() async {
+    try {
+      return await _recorder.listInputDevices();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Switches microphone. An empty [id] lets the phone choose.
+  Future<void> selectInputDevice(String id) async {
+    updateSettings(_settings.copyWith(inputDeviceId: id));
+    if (_isRunning && !_settings.useDemoMode) await retryMicrophone();
+  }
+
+  Future<void> setRawMicrophone(bool on) async {
+    updateSettings(_settings.copyWith(rawMicrophone: on));
+    if (_isRunning && !_settings.useDemoMode && !_replaying) await retryMicrophone();
+  }
+
+  /// Asks for the microphone again after it was refused or lost.
+  Future<void> retryMicrophone() async {
+    if (_settings.useDemoMode) {
+      updateSettings(_settings.copyWith(useDemoMode: false));
+      return;
+    }
+    await _stopMicrophone();
+    await _tryStartMicrophone();
+    notifyListeners();
   }
 
   Future<void> _stopMicrophone() async {
@@ -388,6 +471,7 @@ class AudioEngine extends ChangeNotifier {
     if (_capturingSweep) {
       _sweepRecordedSamples.add(sample);
     }
+    if (_recordingClip) _recordSample(sample);
   }
 
   void _processFrame() {
@@ -396,8 +480,7 @@ class AudioEngine extends ChangeNotifier {
     if (_samplesAvailable < math.min(1024, fftSize)) return;
 
     final now = DateTime.now();
-    final dt = (now.difference(_lastFrameTime).inMicroseconds / 1e6)
-        .clamp(0.01, 0.25);
+    final dt = (now.difference(_lastFrameTime).inMicroseconds / 1e6).clamp(0.01, 0.25);
     _lastFrameTime = now;
 
     // Extract latest [fftSize] samples from ring buffer
@@ -437,7 +520,13 @@ class AudioEngine extends ChangeNotifier {
       weightedPower += math.pow(10.0, rawDb[i] / 10.0).toDouble();
     }
     final weightedDb = weightedPower > 1e-16
-        ? (10.0 * DspEngine.log10(weightedPower * 0.5)).clamp(-120.0, 0.0)
+        ? (10.0 *
+                  DspEngine.log10(
+                    weightedPower *
+                        0.5 /
+                        DspEngine.getWindowNoiseBandwidth(fftSize, _settings.windowType),
+                  ))
+              .clamp(-120.0, 0.0)
         : -120.0;
 
     // IEC 61672 Fast (125 ms) and Slow (1000 ms) time constants
@@ -448,16 +537,15 @@ class AudioEngine extends ChangeNotifier {
     if (weightedDb > _peakHoldLevelDb) {
       _peakHoldLevelDb = weightedDb;
     } else if (_settings.peakHoldMode == PeakHoldMode.autoDecay) {
-      _peakHoldLevelDb = math.max(
-        weightedDb,
-        _peakHoldLevelDb - _settings.peakDecayDbPerSec * dt,
-      );
+      _peakHoldLevelDb = math.max(weightedDb, _peakHoldLevelDb - _settings.peakDecayDbPerSec * dt);
     }
 
     _laeqSumPower += math.pow(10.0, weightedDb / 10.0).toDouble();
     _laeqCount++;
-    _laeqDb = (10.0 * DspEngine.log10(math.max(1e-16, _laeqSumPower / _laeqCount)))
-        .clamp(-120.0, 0.0);
+    _laeqDb = (10.0 * DspEngine.log10(math.max(1e-16, _laeqSumPower / _laeqCount))).clamp(
+      -120.0,
+      0.0,
+    );
 
     // Record 60-second SPL timeline (240 points @ 250ms interval)
     final curSpl = splFast.clamp(0.0, 140.0);
@@ -494,18 +582,9 @@ class AudioEngine extends ChangeNotifier {
     }
 
     // Apply fractional-octave smoothing for visual display curves
-    _displayFastDb = DspEngine.applyOctaveSmoothing(
-      _fastDb,
-      _settings.octaveSmoothing,
-    );
-    _displaySlowDb = DspEngine.applyOctaveSmoothing(
-      _slowDb,
-      _settings.octaveSmoothing,
-    );
-    _displayPeakDb = DspEngine.applyOctaveSmoothing(
-      _peakHoldDb,
-      _settings.octaveSmoothing,
-    );
+    _displayFastDb = DspEngine.applyOctaveSmoothing(_fastDb, _settings.octaveSmoothing);
+    _displaySlowDb = DspEngine.applyOctaveSmoothing(_slowDb, _settings.octaveSmoothing);
+    _displayPeakDb = DspEngine.applyOctaveSmoothing(_peakHoldDb, _settings.octaveSmoothing);
 
     // Capture latest 2048 raw time-domain samples for the Oscilloscope
     final waveLen = math.min(2048, fftSize);
@@ -519,7 +598,7 @@ class AudioEngine extends ChangeNotifier {
     _thdResult = AcousticsLab.analyzeThd(rawDb, sampleRate, fftSize);
 
     // Log 1 Hz sample into persistent SessionLogger when active
-    if (sessionLogger != null && sessionLogger!.isRecording) {
+    if (sessionLogger != null && sessionLogger!.isRecording && !_replaying) {
       _splLogAccum += dt;
       if (_splLogAccum >= 1.0) {
         _splLogAccum = 0.0;
@@ -580,6 +659,10 @@ class AudioEngine extends ChangeNotifier {
 
   // Controls
   void togglePause() {
+    if (_replaying) {
+      _isPaused ? playReplay() : pauseReplay();
+      return;
+    }
     _isPaused = !_isPaused;
     notifyListeners();
   }
@@ -608,21 +691,21 @@ class AudioEngine extends ChangeNotifier {
   void updateSettings(AppSettings newSettings) {
     final fftChanged = newSettings.fftSize != _settings.fftSize;
     final demoChanged = newSettings.useDemoMode != _settings.useDemoMode;
-    final specScaleChanged =
-        newSettings.spectrogramLinear != _settings.spectrogramLinear;
+    final keepOnChanged = newSettings.keepScreenOn != _settings.keepScreenOn;
+    final specScaleChanged = newSettings.spectrogramLinear != _settings.spectrogramLinear;
 
     _settings = newSettings;
 
+    if (keepOnChanged) DeviceService.setKeepScreenOn(newSettings.keepScreenOn);
     if (fftChanged) {
       _allocateSpectrumBuffers(_settings.fftSize);
     }
     if (specScaleChanged) {
       clearSpectrogram();
     }
-    if (demoChanged && _isRunning) {
+    if (demoChanged && _isRunning && !_replaying) {
       if (_settings.useDemoMode) {
         _stopMicrophone().then((_) {
-          _statusMessage = null;
           _startDemoFeed();
           notifyListeners();
         });
@@ -647,6 +730,169 @@ class AudioEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Uses the target line in [target], or removes it.
+  Future<void> setOwnTarget(CalibrationProfile? target) async {
+    DspEngine.customTarget = target;
+    await StorageService.saveTarget(target);
+    updateSettings(
+      _settings.copyWith(
+        targetCurve: target == null ? TargetCurveType.none : TargetCurveType.custom,
+      ),
+    );
+  }
+
+  // Recording and replay
+  static const maxRecordingSec = 180;
+
+  AudioClip? get clip => _clip;
+  bool get isReplaying => _replaying;
+  bool get isRecordingClip => _recordingClip;
+  double get recordingSec => _clipLength / sampleRate;
+  double get replayPositionSec => _replayPos / sampleRate;
+
+  void startRecording() {
+    if (_recordingClip || _replaying || isDemoActive) return;
+    _clipBlocks.clear();
+    _clipLength = 0;
+    _isPaused = false;
+    _recordingClip = true;
+    notifyListeners();
+  }
+
+  void _recordSample(double sample) {
+    final at = _clipLength % sampleRate;
+    if (at == 0) _clipBlocks.add(Float32List(sampleRate));
+    _clipBlocks.last[at] = sample;
+    _clipLength++;
+    if (_clipLength >= maxRecordingSec * sampleRate) scheduleMicrotask(stopRecording);
+  }
+
+  AudioClip? _finishRecording() {
+    if (!_recordingClip) return null;
+    _recordingClip = false;
+    if (_clipLength == 0) return null;
+    final samples = Float32List(_clipLength);
+    for (int b = 0; b < _clipBlocks.length; b++) {
+      final start = b * sampleRate;
+      final count = math.min(sampleRate, _clipLength - start);
+      samples.setRange(start, start + count, _clipBlocks[b]);
+    }
+    _clipBlocks.clear();
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return _clip = AudioClip(
+      name: '${now.year}-${two(now.month)}-${two(now.day)} ${two(now.hour)}.${two(now.minute)}',
+      samples: samples,
+    );
+  }
+
+  /// Ends the recording and shows it, ready to replay.
+  Future<void> stopRecording() async {
+    final clip = _finishRecording();
+    if (clip != null) await openClip(clip, play: false);
+    notifyListeners();
+  }
+
+  /// Puts [clip] on the charts in place of the microphone.
+  Future<void> openClip(AudioClip clip, {bool play = true}) async {
+    if (_sweepRunning) return;
+    if (_generatorPlaying) await toggleGenerator();
+    _recordingClip = false;
+    _clip = clip;
+    _replaying = true;
+    _replayPos = 0;
+    _isPaused = true;
+    _stopDemoFeed();
+    await _stopMicrophone();
+    clearSpectrogram();
+    resetPeakHold();
+    resetLaeq();
+    try {
+      await _replayPlayer.setReleaseMode(ReleaseMode.stop);
+      await _replayPlayer
+          .setSource(BytesSource(clip.toWav(), mimeType: 'audio/wav'))
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // The charts still work when the phone cannot play the sound.
+    }
+    if (play) await playReplay();
+    notifyListeners();
+  }
+
+  Future<void> playReplay() async {
+    final clip = _clip;
+    if (clip == null || !_replaying) return;
+    if (_replayPos >= clip.samples.length) _replayPos = 0;
+    _isPaused = false;
+    notifyListeners();
+    try {
+      await _replayPlayer.seek(Duration(milliseconds: (replayPositionSec * 1000).round()));
+      await _replayPlayer.resume();
+    } catch (_) {}
+    if (_isPaused || !_replaying) return;
+    _replayStart = _replayPos;
+    _replayClock
+      ..reset()
+      ..start();
+    _replayTimer?.cancel();
+    _replayTimer = Timer.periodic(const Duration(milliseconds: 20), (_) => _feedReplay());
+  }
+
+  void _feedReplay() {
+    final samples = _clip!.samples;
+    final end = math.min(
+      samples.length,
+      _replayStart + _replayClock.elapsedMicroseconds * sampleRate ~/ 1000000,
+    );
+    // After a long stall only the newest part matters to the charts.
+    if (end - _replayPos > _ringBuffer.length) _replayPos = end - _ringBuffer.length;
+    while (_replayPos < end) {
+      _pushSample(samples[_replayPos++]);
+    }
+    if (end == samples.length) pauseReplay();
+  }
+
+  void pauseReplay() {
+    _replayTimer?.cancel();
+    _replayClock.stop();
+    _isPaused = true;
+    _replayPlayer.pause().catchError((_) {});
+    notifyListeners();
+  }
+
+  /// Moves to a point in the clip, from 0 to 1.
+  Future<void> seekReplay(double fraction) async {
+    final clip = _clip;
+    if (clip == null) return;
+    final wasPlaying = !_isPaused;
+    pauseReplay();
+    _replayPos = (fraction.clamp(0.0, 1.0) * clip.samples.length).floor();
+    if (wasPlaying) await playReplay();
+    notifyListeners();
+  }
+
+  /// Closes the clip and listens to the microphone again.
+  Future<void> closeReplay() async {
+    if (!_replaying) return;
+    pauseReplay();
+    _replaying = false;
+    _clip = null;
+    _isPaused = false;
+    clearSpectrogram();
+    resetLaeq();
+    try {
+      await _replayPlayer.release();
+    } catch (_) {}
+    if (_isRunning) {
+      if (_settings.useDemoMode) {
+        _startDemoFeed();
+      } else {
+        await _tryStartMicrophone();
+      }
+    }
+    resetPeakHold();
+  }
+
   /// Captures the currently displayed RTA spectrum as a saved reference curve.
   Future<MeasurementCurve> snapshotCurrentRta({String? customName}) async {
     final numPts = 280;
@@ -669,14 +915,14 @@ class AudioEngine extends ChangeNotifier {
       id: 'rta_${DateTime.now().millisecondsSinceEpoch}',
       name: customName ?? 'RTA Snap #${_savedCurves.length + 1}',
       timestamp: DateTime.now(),
-      colorValue:
-          AppThemes.curvePalette[_savedCurves.length % AppThemes.curvePalette.length],
+      colorValue: AppThemes.curvePalette[_savedCurves.length % AppThemes.curvePalette.length],
       frequencies: freqs,
       magnitudesDb: mags,
       sampleRate: sampleRate,
       channel: OutputChannel.both,
       visible: true,
-      sourceLabel: 'RTA',
+      sourceLabel: MeasurementCurve.sourceRta,
+      projectId: activeProject?.id,
     );
     _savedCurves = [curve, ..._savedCurves];
     await StorageService.saveCurves(_savedCurves);
@@ -726,6 +972,75 @@ class AudioEngine extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Projects
+  Future<MeasurementProject> createProject(String name, {String notes = ''}) async {
+    final project = MeasurementProject(
+      id: 'project_${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+      notes: notes.trim(),
+      createdAt: DateTime.now(),
+    );
+    _projects = [project, ..._projects];
+    await StorageService.saveProjects(_projects);
+    updateSettings(_settings.copyWith(activeProjectId: project.id));
+    return project;
+  }
+
+  Future<void> updateProject(MeasurementProject project) async {
+    _projects = [for (final p in _projects) p.id == project.id ? project : p];
+    await StorageService.saveProjects(_projects);
+    notifyListeners();
+  }
+
+  /// Removes the project. Its measurements stay in the full list.
+  Future<void> deleteProject(String id) async {
+    _projects = _projects.where((p) => p.id != id).toList();
+    for (final c in _savedCurves) {
+      if (c.projectId == id) c.projectId = null;
+    }
+    await StorageService.saveProjects(_projects);
+    await StorageService.saveCurves(_savedCurves);
+    if (_settings.activeProjectId == id) {
+      updateSettings(_settings.copyWith(activeProjectId: ''));
+    }
+    notifyListeners();
+  }
+
+  void moveCurveToProject(String curveId, String? projectId) {
+    for (final c in _savedCurves) {
+      if (c.id == curveId) c.projectId = projectId;
+    }
+    StorageService.saveCurves(_savedCurves);
+    notifyListeners();
+  }
+
+  /// Saves one response that combines several sweeps, or null for fewer than two.
+  Future<MeasurementCurve?> saveAverage(List<String> curveIds, String name) async {
+    final parts = _savedCurves.where((c) => curveIds.contains(c.id) && c.isResponse).toList();
+    if (parts.length < 2) return null;
+    final avg = CurveMath.average(parts);
+    final curve = MeasurementCurve(
+      id: 'avg_${DateTime.now().microsecondsSinceEpoch}',
+      name: name,
+      timestamp: DateTime.now(),
+      colorValue: _nextColor(),
+      frequencies: avg.frequencies,
+      magnitudesDb: avg.magnitudesDb,
+      sampleRate: sampleRate,
+      sourceLabel: parts.any((c) => c.isDemo)
+          ? MeasurementCurve.sourceDemo
+          : MeasurementCurve.sourceAverage,
+      projectId: activeProject?.id,
+      snrDb: CurveMath.averageSnr(parts),
+    );
+    _savedCurves = [curve, ..._savedCurves];
+    await StorageService.saveCurves(_savedCurves);
+    notifyListeners();
+    return curve;
+  }
+
+  int _nextColor() => AppThemes.curvePalette[_savedCurves.length % AppThemes.curvePalette.length];
+
   void selectImpulseCurve(String id) {
     _selectedImpulseCurveId = id;
     notifyListeners();
@@ -756,6 +1071,7 @@ class AudioEngine extends ChangeNotifier {
   }
 
   Future<void> toggleGenerator() async {
+    if (_replaying) await closeReplay();
     if (_generatorPlaying) {
       _generatorPlaying = false;
       try {
@@ -786,115 +1102,197 @@ class AudioEngine extends ChangeNotifier {
     }
   }
 
-  // Logarithmic Sine Sweep Measurement
-  Future<MeasurementCurve?> runSineSweep({String? label}) async {
-    if (_sweepRunning) return null;
+  // Sine sweep measurement
+  static const _noiseCheckMs = 500;
+  // Phones can take several hundred milliseconds to start playback.
+  static const _tailMs = 1300;
+
+  void clearLastSweep() {
+    _lastSweep = null;
+    notifyListeners();
+  }
+
+  void cancelSweep() {
+    if (_sweepRunning) _sweepAborted = true;
+  }
+
+  /// Plays a sweep, records it, and saves the result only if it can be trusted.
+  /// In demo mode it saves a built-in example that is marked as a demo.
+  Future<SweepOutcome> runSineSweep({String? label}) async {
+    if (_sweepRunning) return const SweepOutcome.failed(SweepFailure.interrupted);
+    await closeReplay();
     _sweepRunning = true;
+    _sweepAborted = false;
     _sweepProgress = 0.0;
+    _lastSweep = null;
     notifyListeners();
 
-    final durationSec = _settings.sweepDurationSec.clamp(1.0, 10.0);
-    final channel = _settings.sweepChannel;
-    final generated = SignalGenerator.generateLogSweep(
-      durationSec: durationSec,
-      channel: channel,
-      gain: 0.72,
-      sampleRate: sampleRate,
-    );
-
-    final totalWaitMs = ((durationSec + 0.45) * 1000).round();
-    final useSimulated = isDemoActive;
-
-    if (!useSimulated) {
-      _sweepRecordedSamples.clear();
-      _capturingSweep = true;
-      try {
-        await _sweepPlayer.stop();
-        await _sweepPlayer.play(
-          BytesSource(generated.wavBytes, mimeType: 'audio/wav'),
-        );
-      } catch (_) {}
-    }
-
-    final start = DateTime.now();
-    while (true) {
-      await Future.delayed(const Duration(milliseconds: 60));
-      final elapsed = DateTime.now().difference(start).inMilliseconds;
-      _sweepProgress = (elapsed / totalWaitMs).clamp(0.0, 1.0);
-      notifyListeners();
-      if (elapsed >= totalWaitMs) break;
+    SweepOutcome outcome;
+    try {
+      if (!_settings.useDemoMode && !_micActive) await retryMicrophone();
+      if (_settings.useDemoMode) {
+        outcome = await _runDemoSweep(label);
+      } else if (!_micActive) {
+        outcome = const SweepOutcome.failed(SweepFailure.noMicrophone);
+      } else {
+        outcome = await _runRealSweep(label);
+      }
+    } catch (_) {
+      outcome = const SweepOutcome.failed(SweepFailure.playback);
     }
 
     _capturingSweep = false;
-    try {
-      await _sweepPlayer.stop();
-    } catch (_) {}
+    _sweepRecordedSamples.clear();
+    _sweepRunning = false;
+    _lastSweep = outcome;
+    notifyListeners();
+    return outcome;
+  }
 
-    Float64List ir;
-    if (!useSimulated && _sweepRecordedSamples.length > sampleRate ~/ 2) {
-      final rec = Float64List.fromList(_sweepRecordedSamples);
-      ir = DspEngine.deconvolveSweep(
-        recorded: rec,
-        inverseFilter: generated.inverseFilter,
-        sampleRate: sampleRate,
-      );
-    } else {
-      // Produce a realistic room impulse response with subtle variation per channel/run
-      final decay = switch (channel) {
+  Future<SweepOutcome> _runDemoSweep(String? label) async {
+    final channel = _settings.sweepChannel;
+    if (!await _waitForSweep((_settings.sweepDurationSec * 1000).round())) {
+      return const SweepOutcome.failed(SweepFailure.interrupted);
+    }
+    final ir = _demoSource.generateDemoImpulseResponse(
+      roomDecaySec: switch (channel) {
         OutputChannel.left => 0.36,
         OutputChannel.right => 0.44,
         OutputChannel.both => 0.41,
-      };
-      ir = _demoSource.generateDemoImpulseResponse(roomDecaySec: decay);
-      // Slight realistic frequency coloring for left vs right demo sweeps
-      final rng = math.Random(DateTime.now().millisecondsSinceEpoch);
-      final rippleIdx = (sampleRate * (0.008 + rng.nextDouble() * 0.012)).round();
-      if (rippleIdx < ir.length) {
-        ir[rippleIdx] += (rng.nextDouble() - 0.5) * 0.25;
-      }
-    }
+      },
+    );
+    return SweepOutcome.saved(await _saveSweep(ir, label: label, demo: true, quality: null));
+  }
 
+  Future<SweepOutcome> _runRealSweep(String? label) async {
+    if (_generatorPlaying) await toggleGenerator();
+    final durationSec = _settings.sweepDurationSec.clamp(1.0, 10.0);
+    final generated = SignalGenerator.generateLogSweep(
+      durationSec: durationSec,
+      channel: _settings.sweepChannel,
+      gain: 0.72,
+      sampleRate: sampleRate,
+    );
+    final totalMs = _noiseCheckMs + (durationSec * 1000).round() + _tailMs;
+
+    // Listen to the quiet room first, so the sweep can be compared with it.
+    _sweepRecordedSamples.clear();
+    _capturingSweep = true;
+    if (!await _waitForSweep(_noiseCheckMs, totalMs: totalMs)) {
+      return const SweepOutcome.failed(SweepFailure.interrupted);
+    }
+    final noise = Float64List.fromList(_sweepRecordedSamples);
+    _sweepRecordedSamples.clear();
+
+    await _sweepPlayer.stop();
+    await _sweepPlayer.play(BytesSource(generated.wavBytes, mimeType: 'audio/wav'));
+    final finished = await _waitForSweep(
+      totalMs - _noiseCheckMs,
+      offsetMs: _noiseCheckMs,
+      totalMs: totalMs,
+    );
+    _capturingSweep = false;
+    await _sweepPlayer.stop();
+    if (!finished) return const SweepOutcome.failed(SweepFailure.interrupted);
+
+    final recorded = Float64List.fromList(_sweepRecordedSamples);
+    final level = SweepCheck.checkRecording(
+      recorded: recorded,
+      noise: noise,
+      sampleRate: sampleRate,
+      sweepSec: durationSec,
+    );
+    if (level.failure != null) return SweepOutcome.failed(level.failure!);
+
+    final ir = DspEngine.deconvolveSweep(
+      recorded: recorded,
+      inverseFilter: generated.inverseFilter,
+      sampleRate: sampleRate,
+    );
+    if (!SweepCheck.hasClearArrival(ir)) {
+      return const SweepOutcome.failed(SweepFailure.notDetected);
+    }
+    return SweepOutcome.saved(
+      await _saveSweep(
+        ir,
+        label: label,
+        demo: false,
+        quality: level.quality,
+        recorded: recorded,
+        noise: noise,
+      ),
+    );
+  }
+
+  /// Waits while updating progress. Returns false if the sweep was interrupted.
+  Future<bool> _waitForSweep(int ms, {int offsetMs = 0, int? totalMs}) async {
+    final watch = Stopwatch()..start();
+    while (watch.elapsedMilliseconds < ms) {
+      if (_sweepAborted || _disposed) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      _sweepProgress = ((offsetMs + watch.elapsedMilliseconds) / (totalMs ?? ms)).clamp(0.0, 1.0);
+      notifyListeners();
+    }
+    return !_sweepAborted;
+  }
+
+  Future<MeasurementCurve> _saveSweep(
+    Float64List ir, {
+    required String? label,
+    required bool demo,
+    required SweepQuality? quality,
+    Float64List? recorded,
+    Float64List? noise,
+  }) async {
     final fr = DspEngine.frequencyResponseFromIr(
       ir,
       sampleRate,
-      calibration: _settings.applyMicCalibration ? _calibration : null,
+      calibration: !demo && _settings.applyMicCalibration ? _calibration : null,
     );
-    final metrics = DspEngine.analyzeImpulseResponse(ir, sampleRate);
-
+    final channel = _settings.sweepChannel;
+    final number = _savedCurves.where((c) => c.isResponse && c.impulseResponse != null).length + 1;
     final curve = MeasurementCurve(
-      id: 'sweep_${DateTime.now().millisecondsSinceEpoch}',
-      name: label ?? 'Sweep (${channel.label}) #${_savedCurves.length + 1}',
+      id: 'sweep_${DateTime.now().microsecondsSinceEpoch}',
+      name: label ?? '${demo ? 'Demo' : 'Sweep'} $number (${channel.label})',
       timestamp: DateTime.now(),
-      colorValue:
-          AppThemes.curvePalette[_savedCurves.length % AppThemes.curvePalette.length],
+      colorValue: _nextColor(),
       frequencies: fr.frequencies,
       magnitudesDb: fr.magnitudesDb,
       impulseResponse: ir,
       sampleRate: sampleRate,
       channel: channel,
-      visible: true,
-      sourceLabel: useSimulated ? 'Demo Sweep' : 'Sweep',
-      metrics: metrics,
+      sourceLabel: demo ? MeasurementCurve.sourceDemo : MeasurementCurve.sourceSweep,
+      metrics: DspEngine.analyzeImpulseResponse(ir, sampleRate),
+      projectId: activeProject?.id,
+      quality: quality,
+      snrDb: recorded == null || noise == null || noise.isEmpty
+          ? null
+          : SweepCheck.signalToNoise(
+              recorded: recorded,
+              noise: noise,
+              frequencies: fr.frequencies,
+              sampleRate: sampleRate,
+              irLength: ir.length,
+            ),
     );
-
     _savedCurves = [curve, ..._savedCurves];
     _selectedImpulseCurveId = curve.id;
     await StorageService.saveCurves(_savedCurves);
-
-    _sweepRunning = false;
-    _sweepProgress = 1.0;
-    notifyListeners();
     return curve;
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    _sweepAborted = true;
     _frameTimer?.cancel();
     _demoTimer?.cancel();
     _micSub?.cancel();
     _recorder.dispose();
     _generatorPlayer.dispose();
     _sweepPlayer.dispose();
+    _replayTimer?.cancel();
+    _replayPlayer.dispose();
     super.dispose();
   }
 }

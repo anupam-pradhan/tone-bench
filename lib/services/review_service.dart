@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ReviewService {
   ReviewService._();
 
-  static const _promptedKey = 'spectral_scan_pro_review_prompted_v1';
-  static const _actionsKey = 'spectral_scan_pro_success_actions_v1';
+  static const _promptedKey = 'tonebench_review_prompted_v1';
+  static const _actionsKey = 'tonebench_success_actions_v1';
 
   static Future<void> recordSuccessAction() async {
     try {
