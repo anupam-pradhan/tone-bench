@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
+
+import 'package:tonebench/dsp/dsp_engine.dart';
 
 enum RoomModeType { axial, tangential, oblique }
 
@@ -68,12 +69,9 @@ class AcousticsLab {
       for (int ny = 0; ny <= maxOrder; ny++) {
         for (int nz = 0; nz <= maxOrder; nz++) {
           if (nx == 0 && ny == 0 && nz == 0) continue;
-          final f = (speedOfSound / 2.0) *
-              math.sqrt(
-                (nx / l) * (nx / l) +
-                    (ny / w) * (ny / w) +
-                    (nz / h) * (nz / h),
-              );
+          final f =
+              (speedOfSound / 2.0) *
+              math.sqrt((nx / l) * (nx / l) + (ny / w) * (ny / w) + (nz / h) * (nz / h));
           if (f > maxFreqHz) continue;
           final nonZero = (nx > 0 ? 1 : 0) + (ny > 0 ? 1 : 0) + (nz > 0 ? 1 : 0);
           final type = switch (nonZero) {
@@ -85,14 +83,7 @@ class AcousticsLab {
               ? (nx > 0 ? 'Length' : (ny > 0 ? 'Width' : 'Height'))
               : (nonZero == 2 ? 'Tangential' : 'Oblique');
           modes.add(
-            RoomMode(
-              frequencyHz: f,
-              nx: nx,
-              ny: ny,
-              nz: nz,
-              type: type,
-              dimensionLabel: dim,
-            ),
+            RoomMode(frequencyHz: f, nx: nx, ny: ny, nz: nz, type: type, dimensionLabel: dim),
           );
         }
       }
@@ -113,11 +104,7 @@ class AcousticsLab {
   }
 
   /// Computes real-time THD (%), THD (dB), SINAD, and H2–H6 harmonic distortion from FFT spectrum.
-  static ThdResult analyzeThd(
-    Float64List dbSpectrum,
-    int sampleRate,
-    int fftSize,
-  ) {
+  static ThdResult analyzeThd(Float64List dbSpectrum, int sampleRate, int fftSize) {
     final peak = DspEngine.findPeak(
       dbSpectrum,
       sampleRate,
@@ -140,9 +127,7 @@ class AcousticsLab {
       }
       final center = (fh / binHz).round().clamp(1, dbSpectrum.length - 2);
       double localMaxDb = -160.0;
-      for (int i = math.max(1, center - 2);
-          i <= math.min(dbSpectrum.length - 2, center + 2);
-          i++) {
+      for (int i = math.max(1, center - 2); i <= math.min(dbSpectrum.length - 2, center + 2); i++) {
         if (dbSpectrum[i] > localMaxDb) localMaxDb = dbSpectrum[i];
       }
       harmPowerSum += math.pow(10.0, localMaxDb / 10.0).toDouble();
@@ -156,14 +141,11 @@ class AcousticsLab {
     final totalNonFundPower =
         harmPowerSum + math.pow(10.0, (noiseFloorDb + 12.0) / 10.0).toDouble();
 
-    final thdRatio = f0Power > 1e-16
-        ? math.sqrt(harmPowerSum / f0Power).clamp(0.0, 1.0)
-        : 0.0;
+    final thdRatio = f0Power > 1e-16 ? math.sqrt(harmPowerSum / f0Power).clamp(0.0, 1.0) : 0.0;
     final thdPercent = thdRatio * 100.0;
     final thdDb = thdRatio > 1e-6 ? 20.0 * DspEngine.log10(thdRatio) : -100.0;
     final sinadDb = f0Power > 1e-16
-        ? (10.0 * DspEngine.log10(f0Power / math.max(1e-16, totalNonFundPower)))
-            .clamp(0.0, 100.0)
+        ? (10.0 * DspEngine.log10(f0Power / math.max(1e-16, totalNonFundPower))).clamp(0.0, 100.0)
         : 0.0;
 
     return ThdResult(
@@ -178,17 +160,11 @@ class AcousticsLab {
   }
 
   /// Calculates wavelength, quarter-wave trap depth, and distance/time delay.
-  static ({
-    double wavelengthM,
-    double quarterWaveCm,
-    double periodMs,
-  }) acousticsForFrequency(double freqHz) {
+  static ({double wavelengthM, double quarterWaveCm, double periodMs}) acousticsForFrequency(
+    double freqHz,
+  ) {
     final f = freqHz.clamp(1.0, 20000.0);
     final lambda = speedOfSound / f;
-    return (
-      wavelengthM: lambda,
-      quarterWaveCm: lambda * 25.0,
-      periodMs: 1000.0 / f,
-    );
+    return (wavelengthM: lambda, quarterWaveCm: lambda * 25.0, periodMs: 1000.0 / f);
   }
 }

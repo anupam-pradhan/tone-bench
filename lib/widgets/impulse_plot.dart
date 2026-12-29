@@ -1,23 +1,25 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/dsp/dsp_engine.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/ui_kit.dart';
 
 class ImpulsePlot extends StatefulWidget {
   const ImpulsePlot({
     super.key,
     required this.theme,
-    required this.settings,
     required this.curve,
     required this.displayMode,
     required this.cursorMode,
   });
 
   final StudioThemePreset theme;
-  final AppSettings settings;
-  final MeasurementCurve? curve;
+  final MeasurementCurve curve;
+
   final ImpulseDisplayMode displayMode;
   final bool cursorMode;
 
@@ -33,136 +35,119 @@ class _ImpulsePlotState extends State<ImpulsePlot> {
   @override
   Widget build(BuildContext context) {
     final curve = widget.curve;
-    if (curve == null || curve.impulseResponse == null) {
-      return Container(
-        color: widget.theme.plotBackground,
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.timeline_rounded,
-              size: 40,
-              color: widget.theme.textMuted,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'No Impulse Response Yet',
-              style: TextStyle(
-                color: widget.theme.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Run a Sine Sweep to capture room reflections & decay.',
-              style: TextStyle(color: widget.theme.textSecondary, fontSize: 12),
-            ),
-          ],
-        ),
-      );
-    }
-
     final ir = curve.impulseResponse!;
-    final metrics = curve.metrics ??
-        DspEngine.analyzeImpulseResponse(ir, curve.sampleRate);
 
-    return Column(
-      children: [
-        // Acoustic Metrics Strip (RT60, EDT, C50, C80, SNR)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: widget.theme.surface,
-            border: Border(bottom: BorderSide(color: widget.theme.border)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = Size(constraints.maxWidth, constraints.maxHeight);
+        const leftPad = 38.0;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onDoubleTap: () => setState(() => _windowMs = 160.0),
+          onTapDown: widget.cursorMode
+              ? (d) => setState(
+                  () => _cursorNormX =
+                      ((d.localPosition.dx - leftPad) / math.max(1, size.width - leftPad - 10))
+                          .clamp(0.0, 1.0),
+                )
+              : null,
+          onPanUpdate: widget.cursorMode
+              ? (d) => setState(
+                  () => _cursorNormX =
+                      ((d.localPosition.dx - leftPad) / math.max(1, size.width - leftPad - 10))
+                          .clamp(0.0, 1.0),
+                )
+              : null,
+          onScaleStart: widget.cursorMode ? null : (_) => _startWindowMs = _windowMs,
+          onScaleUpdate: widget.cursorMode
+              ? null
+              : (d) {
+                  if (d.scale == 1.0) return;
+                  setState(() {
+                    _windowMs = (_startWindowMs / d.horizontalScale).clamp(15.0, 650.0);
+                  });
+                },
+          child: CustomPaint(
+            size: size,
+            painter: _ImpulsePainter(
+              theme: widget.theme,
+              ir: ir,
+              sampleRate: curve.sampleRate,
+              windowMs: _windowMs,
+              mode: widget.displayMode,
+              cursorNormX: widget.cursorMode ? _cursorNormX : null,
+            ),
           ),
-          child: Row(
-            children: [
-              _metricCell('RT60', '${metrics.rt60Ms.round()} ms', widget.theme.primary),
-              _metricCell('EDT', '${metrics.edtMs.round()} ms', widget.theme.secondary),
-              _metricCell('C50', '${metrics.c50Db.toStringAsFixed(1)} dB', widget.theme.slowLine),
-              _metricCell('C80', '${metrics.c80Db.toStringAsFixed(1)} dB', widget.theme.textPrimary),
-              _metricCell('SNR', '${metrics.peakToFloorDb.round()} dB', widget.theme.success),
-            ],
+        );
+      },
+    );
+  }
+}
+
+/// The echo numbers of a measurement, each with an explanation.
+class ImpulseNumbers extends StatelessWidget {
+  const ImpulseNumbers({super.key, required this.theme, required this.curve});
+
+  final StudioThemePreset theme;
+  final MeasurementCurve curve;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = theme;
+    final ir = curve.impulseResponse!;
+    final metrics = curve.metrics ?? DspEngine.analyzeImpulseResponse(ir, curve.sampleRate);
+    final reflection = DspEngine.findFirstReflection(ir, curve.sampleRate);
+    return TileGrid(
+      children: [
+        ValueTile(
+          theme: t,
+          label: tr('Echo time'),
+          value: '${(metrics.rt60Ms / 1000).toStringAsFixed(2)} s',
+          help: tr(
+            'RT60: how long sound takes to fade by 60 dB. Living rooms are often 0.3 to 0.6 seconds. Large bare rooms take longer.',
           ),
         ),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final size = Size(constraints.maxWidth, constraints.maxHeight);
-              const leftPad = 38.0;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTap: () => setState(() => _windowMs = 160.0),
-                onTapDown: widget.cursorMode
-                    ? (d) => setState(
-                          () => _cursorNormX = ((d.localPosition.dx - leftPad) /
-                                  math.max(1, size.width - leftPad - 10))
-                              .clamp(0.0, 1.0),
-                        )
-                    : null,
-                onPanUpdate: widget.cursorMode
-                    ? (d) => setState(
-                          () => _cursorNormX = ((d.localPosition.dx - leftPad) /
-                                  math.max(1, size.width - leftPad - 10))
-                              .clamp(0.0, 1.0),
-                        )
-                    : null,
-                onScaleStart: widget.cursorMode
-                    ? null
-                    : (_) => _startWindowMs = _windowMs,
-                onScaleUpdate: widget.cursorMode
-                    ? null
-                    : (d) {
-                        if (d.scale == 1.0) return;
-                        setState(() {
-                          _windowMs = (_startWindowMs / d.horizontalScale).clamp(15.0, 340.0);
-                        });
-                      },
-                child: CustomPaint(
-                  size: size,
-                  painter: _ImpulsePainter(
-                    theme: widget.theme,
-                    ir: ir,
-                    sampleRate: curve.sampleRate,
-                    windowMs: _windowMs,
-                    mode: widget.displayMode,
-                    cursorNormX: widget.cursorMode ? _cursorNormX : null,
-                  ),
-                ),
-              );
-            },
+        ValueTile(
+          theme: t,
+          label: tr('Early fade'),
+          value: '${(metrics.edtMs / 1000).toStringAsFixed(2)} s',
+          help: tr(
+            'EDT: how quickly the first part of the echo fades. This is close to how echoey a room feels.',
+          ),
+        ),
+        ValueTile(
+          theme: t,
+          label: tr('Clear range'),
+          value: '${metrics.peakToFloorDb.round()} dB',
+          help: tr(
+            'How far the direct sound stands above the noise. Above 40 dB gives reliable echo times.',
+          ),
+        ),
+        ValueTile(
+          theme: t,
+          label: tr('Speech'),
+          value: '${metrics.c50Db.toStringAsFixed(1)} dB',
+          help: tr(
+            'C50: early sound compared with late echoes. Speech is usually easy to follow above 0 dB.',
+          ),
+        ),
+        ValueTile(
+          theme: t,
+          label: tr('Music'),
+          value: '${metrics.c80Db.toStringAsFixed(1)} dB',
+          help: tr(
+            'C80: like the speech value, but for music. Higher sounds clearer, lower sounds more spacious.',
+          ),
+        ),
+        ValueTile(
+          theme: t,
+          label: tr('First echo'),
+          value: reflection == null ? '–' : '${reflection.timeMs.toStringAsFixed(1)} ms',
+          help: tr(
+            'When the first strong reflection arrives after the direct sound. Each millisecond is about 34 cm of extra travel.',
           ),
         ),
       ],
-    );
-  }
-
-  Widget _metricCell(String label, String value, Color accent) {
-    return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: widget.theme.textMuted,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            value,
-            style: AppThemes.monoStyle.copyWith(
-              color: accent,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -197,13 +182,10 @@ class _ImpulsePainter extends CustomPainter {
     final gridPaint = Paint()
       ..color = theme.gridMajor
       ..strokeWidth = 0.8;
-    final labelStyle = AppThemes.monoStyle.copyWith(
-      color: theme.textMuted,
-      fontSize: 9.5,
-    );
+    final labelStyle = AppThemes.monoStyle.copyWith(color: theme.textMuted, fontSize: 11);
 
     // Vertical time grid
-    const ticks = 6;
+    const ticks = 4;
     for (int i = 0; i <= ticks; i++) {
       final frac = i / ticks;
       final x = plot.left + frac * plot.width;
@@ -247,8 +229,10 @@ class _ImpulsePainter extends CustomPainter {
         }
         final db = maxAmp > 1e-6 ? 20.0 * DspEngine.log10(maxAmp) : -80.0;
         final x = plot.left + (i / math.max(1, samplesShown - 1)) * plot.width;
-        final y = (plot.bottom - ((db - minDb) / (maxDb - minDb)) * plot.height)
-            .clamp(plot.top, plot.bottom);
+        final y = (plot.bottom - ((db - minDb) / (maxDb - minDb)) * plot.height).clamp(
+          plot.top,
+          plot.bottom,
+        );
         if (idx == 0) {
           path.moveTo(x, y);
         } else {
@@ -261,15 +245,7 @@ class _ImpulsePainter extends CustomPainter {
         ..lineTo(plot.right, plot.bottom)
         ..close();
 
-      final grad = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          theme.secondary.withValues(alpha: 0.30),
-          theme.secondary.withValues(alpha: 0.02),
-        ],
-      ).createShader(plot);
-      canvas.drawPath(fillPath, Paint()..shader = grad);
+      canvas.drawPath(fillPath, Paint()..color = theme.secondary.withValues(alpha: 0.12));
       canvas.drawPath(
         path,
         Paint()
@@ -285,8 +261,10 @@ class _ImpulsePainter extends CustomPainter {
         int eIdx = 0;
         for (int i = 0; i < samplesShown; i += step) {
           final x = plot.left + (i / math.max(1, samplesShown - 1)) * plot.width;
-          final y = (plot.bottom - ((edc[i] - minDb) / (maxDb - minDb)) * plot.height)
-              .clamp(plot.top, plot.bottom);
+          final y = (plot.bottom - ((edc[i] - minDb) / (maxDb - minDb)) * plot.height).clamp(
+            plot.top,
+            plot.bottom,
+          );
           if (eIdx == 0) {
             edcPath.moveTo(x, y);
           } else {
@@ -307,15 +285,18 @@ class _ImpulsePainter extends CustomPainter {
       final refl = DspEngine.findFirstReflection(ir, sampleRate);
       if (refl != null && refl.timeMs + 5.0 <= windowMs) {
         final rx = plot.left + ((refl.timeMs + 5.0) / windowMs) * plot.width;
-        final ry = (plot.bottom - ((refl.levelDb - minDb) / (maxDb - minDb)) * plot.height)
-            .clamp(plot.top + 8, plot.bottom - 8);
+        final ry = (plot.bottom - ((refl.levelDb - minDb) / (maxDb - minDb)) * plot.height).clamp(
+          plot.top + 8,
+          plot.bottom - 8,
+        );
         canvas.drawCircle(Offset(rx, ry), 4.0, Paint()..color = theme.danger);
         final tp = TextPainter(
           text: TextSpan(
-            text: 'Refl ${refl.timeMs.toStringAsFixed(1)}ms (${refl.distanceMeters.toStringAsFixed(1)}m)',
+            text:
+                '${tr('Echo')} ${refl.timeMs.toStringAsFixed(1)}ms (${refl.distanceMeters.toStringAsFixed(1)}m)',
             style: AppThemes.monoStyle.copyWith(
               color: theme.textPrimary,
-              fontSize: 9.2,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -325,7 +306,7 @@ class _ImpulsePainter extends CustomPainter {
         final by = (ry - tp.height - 10).clamp(plot.top + 4, plot.bottom - tp.height - 6);
         final rr = RRect.fromRectAndRadius(
           Rect.fromLTWH(bx - 4, by - 2, tp.width + 8, tp.height + 4),
-          const Radius.circular(5),
+          const Radius.circular(1),
         );
         canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.9));
         canvas.drawRRect(
@@ -388,10 +369,11 @@ class _ImpulsePainter extends CustomPainter {
       );
       final tp = TextPainter(
         text: TextSpan(
-          text: '${ms.toStringAsFixed(1)} ms (${distMeters.toStringAsFixed(1)} m)  •  ${valDb.toStringAsFixed(1)} dB',
+          text:
+              '${ms.toStringAsFixed(1)} ms (${distMeters.toStringAsFixed(1)} m)  •  ${valDb.toStringAsFixed(1)} dB',
           style: AppThemes.monoStyle.copyWith(
             color: theme.textPrimary,
-            fontSize: 10.2,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -402,7 +384,7 @@ class _ImpulsePainter extends CustomPainter {
       if (bx + bw > plot.right - 4) bx = cx - bw - 8;
       final rr = RRect.fromRectAndRadius(
         Rect.fromLTWH(bx, plot.top + 8, bw, tp.height + 8),
-        const Radius.circular(8),
+        const Radius.circular(1),
       );
       canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.94));
       canvas.drawRRect(

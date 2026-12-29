@@ -1,1 +1,1 @@
-Analizador de espectro, espectrograma, osciloscopio, sonómetro dB y generador.
+Mira el sonido en vivo, mide salas y altavoces y lee el volumen. Sin anuncios.

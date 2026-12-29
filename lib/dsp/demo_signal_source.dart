@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
 
-/// Synthesizes realistic, live audio frames so SpectralScan Pro works smoothly
+import 'package:tonebench/models/analyzer_models.dart';
+
+/// Synthesizes realistic, live audio frames so ToneBench works smoothly
 /// on devices/emulators/web browsers without microphone access or for training.
 class DemoSignalSource {
   DemoSignalSource({this.sampleRate = 48000});
@@ -26,10 +27,12 @@ class DemoSignalSource {
           final kickFreq = 52.0 + 75.0 * math.exp(-beatPhase * 22.0);
           final kick = math.sin(2.0 * math.pi * kickFreq * beatPhase) * kickEnv * 0.24;
 
-          final bass = math.sin(2.0 * math.pi * 110.0 * t) * 0.08 +
+          final bass =
+              math.sin(2.0 * math.pi * 110.0 * t) * 0.08 +
               math.sin(2.0 * math.pi * 164.81 * t) * 0.045;
           final mod = 0.72 + 0.28 * math.sin(2.0 * math.pi * 0.37 * t);
-          final pad = (math.sin(2.0 * math.pi * 329.63 * t) * 0.045 +
+          final pad =
+              (math.sin(2.0 * math.pi * 329.63 * t) * 0.045 +
                   math.sin(2.0 * math.pi * 440.0 * t) * 0.065 +
                   math.sin(2.0 * math.pi * 659.25 * t) * 0.04 +
                   math.sin(2.0 * math.pi * 1318.5 * t) * 0.022 +
@@ -46,7 +49,8 @@ class DemoSignalSource {
         case DemoPreset.vocalAcoustic:
           final vib = 1.0 + 0.008 * math.sin(2.0 * math.pi * 5.2 * t);
           final f0 = 220.0 * vib * (1.0 + 0.25 * math.sin(2.0 * math.pi * 0.22 * t).round());
-          final vocal = math.sin(2.0 * math.pi * f0 * t) * 0.09 +
+          final vocal =
+              math.sin(2.0 * math.pi * f0 * t) * 0.09 +
               math.sin(2.0 * math.pi * f0 * 2 * t) * 0.11 +
               math.sin(2.0 * math.pi * f0 * 3 * t) * 0.08 +
               math.sin(2.0 * math.pi * f0 * 4 * t) * 0.055 +
@@ -57,7 +61,8 @@ class DemoSignalSource {
           s = vocal + breath;
 
         case DemoPreset.hvacHum:
-          final hum = math.sin(2.0 * math.pi * 60.0 * t) * 0.15 +
+          final hum =
+              math.sin(2.0 * math.pi * 60.0 * t) * 0.15 +
               math.sin(2.0 * math.pi * 120.0 * t) * 0.11 +
               math.sin(2.0 * math.pi * 180.0 * t) * 0.065 +
               math.sin(2.0 * math.pi * 240.0 * t) * 0.035 +
@@ -66,7 +71,8 @@ class DemoSignalSource {
           s = hum + airflow;
 
         case DemoPreset.testTone1k:
-          s = math.sin(2.0 * math.pi * 1000.0 * t) * 0.28 +
+          s =
+              math.sin(2.0 * math.pi * 1000.0 * t) * 0.28 +
               math.sin(2.0 * math.pi * 2000.0 * t) * 0.008 +
               (_rng.nextDouble() * 2.0 - 1.0) * 0.0012;
 
@@ -78,9 +84,15 @@ class DemoSignalSource {
           double resp = 1.0;
           resp += 0.45 * math.exp(-math.pow((instFreq - 68.0) / 20.0, 2.0));
           resp -= 0.35 * math.exp(-math.pow((instFreq - 210.0) / 45.0, 2.0));
-          final phase = 2.0 * math.pi * 28.0 * 3.2 / math.log(18000.0 / 28.0) *
+          final phase =
+              2.0 *
+              math.pi *
+              28.0 *
+              3.2 /
+              math.log(18000.0 / 28.0) *
               (math.pow(18000.0 / 28.0, u).toDouble() - 1.0);
-          s = (cycle < 3.2 ? math.sin(phase) * 0.22 * resp : 0.0) +
+          s =
+              (cycle < 3.2 ? math.sin(phase) * 0.22 * resp : 0.0) +
               _pinkSample(_rng.nextDouble() * 2.0 - 1.0) * 0.006;
       }
 
@@ -90,10 +102,7 @@ class DemoSignalSource {
   }
 
   /// Synthesizes a realistic acoustic impulse response with early reflections and room decay.
-  Float64List generateDemoImpulseResponse({
-    int length = 16384,
-    double roomDecaySec = 0.42,
-  }) {
+  Float64List generateDemoImpulseResponse({int length = 16384, double roomDecaySec = 0.42}) {
     final ir = Float64List(length);
     final peakIdx = (sampleRate * 0.005).round();
     final rng = math.Random(99);
@@ -129,8 +138,8 @@ class DemoSignalSource {
       final env = math.exp(-6.907755 * t / roomDecaySec);
       final noise = rng.nextDouble() * 2.0 - 1.0;
       // Add subtle low-mid room mode ringing (68 Hz & 135 Hz)
-      final mode = math.sin(2.0 * math.pi * 68.0 * t) * 0.06 +
-          math.sin(2.0 * math.pi * 135.0 * t) * 0.04;
+      final mode =
+          math.sin(2.0 * math.pi * 68.0 * t) * 0.06 + math.sin(2.0 * math.pi * 135.0 * t) * 0.04;
       ir[i] += (noise * 0.20 + mode) * env;
     }
 
@@ -149,8 +158,7 @@ class DemoSignalSource {
     _b3 = 0.86650 * _b3 + white * 0.3104856;
     _b4 = 0.55000 * _b4 + white * 0.5329522;
     _b5 = -0.7616 * _b5 - white * 0.0168980;
-    final pink =
-        (_b0 + _b1 + _b2 + _b3 + _b4 + _b5 + _b6 + white * 0.5362) * 0.11;
+    final pink = (_b0 + _b1 + _b2 + _b3 + _b4 + _b5 + _b6 + white * 0.5362) * 0.11;
     _b6 = white * 0.115926;
     return pink;
   }

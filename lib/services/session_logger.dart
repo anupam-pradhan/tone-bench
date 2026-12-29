@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,19 +18,14 @@ class SplLogEntry {
   final double peakDb;
   final double dominantHz;
 
-  Map<String, dynamic> toJson() => {
-        't': elapsedSec,
-        's': splDb,
-        'p': peakDb,
-        'f': dominantHz,
-      };
+  Map<String, dynamic> toJson() => {'t': elapsedSec, 's': splDb, 'p': peakDb, 'f': dominantHz};
 
   factory SplLogEntry.fromJson(Map<String, dynamic> j) => SplLogEntry(
-        elapsedSec: (j['t'] as num).toDouble(),
-        splDb: (j['s'] as num).toDouble(),
-        peakDb: (j['p'] as num).toDouble(),
-        dominantHz: (j['f'] as num).toDouble(),
-      );
+    elapsedSec: (j['t'] as num).toDouble(),
+    splDb: (j['s'] as num).toDouble(),
+    peakDb: (j['p'] as num).toDouble(),
+    dominantHz: (j['f'] as num).toDouble(),
+  );
 }
 
 class SplSessionRecord {
@@ -54,34 +50,33 @@ class SplSessionRecord {
   final List<SplLogEntry> entries;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'startedAt': startedAt.toIso8601String(),
-        'durationSec': durationSec,
-        'minDb': minDb,
-        'maxDb': maxDb,
-        'laeqDb': laeqDb,
-        'entries': entries.map((e) => e.toJson()).toList(),
-      };
+    'id': id,
+    'name': name,
+    'startedAt': startedAt.toIso8601String(),
+    'durationSec': durationSec,
+    'minDb': minDb,
+    'maxDb': maxDb,
+    'laeqDb': laeqDb,
+    'entries': entries.map((e) => e.toJson()).toList(),
+  };
 
   factory SplSessionRecord.fromJson(Map<String, dynamic> j) => SplSessionRecord(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        startedAt:
-            DateTime.tryParse(j['startedAt'] as String? ?? '') ?? DateTime.now(),
-        durationSec: (j['durationSec'] as num).toDouble(),
-        minDb: (j['minDb'] as num).toDouble(),
-        maxDb: (j['maxDb'] as num).toDouble(),
-        laeqDb: (j['laeqDb'] as num).toDouble(),
-        entries: ((j['entries'] as List?) ?? const [])
-            .map((e) => SplLogEntry.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    startedAt: DateTime.tryParse(j['startedAt'] as String? ?? '') ?? DateTime.now(),
+    durationSec: (j['durationSec'] as num).toDouble(),
+    minDb: (j['minDb'] as num).toDouble(),
+    maxDb: (j['maxDb'] as num).toDouble(),
+    laeqDb: (j['laeqDb'] as num).toDouble(),
+    entries: ((j['entries'] as List?) ?? const [])
+        .map((e) => SplLogEntry.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 /// Long-term SPL noise-exposure session logger with persistent history & CSV export.
 class SessionLogger extends ChangeNotifier {
-  static const _storageKey = 'spectral_scan_spl_sessions_v1';
+  static const _storageKey = 'tonebench_spl_sessions_v1';
 
   bool _recording = false;
   DateTime? _startedAt;
@@ -92,9 +87,8 @@ class SessionLogger extends ChangeNotifier {
   int get activeSampleCount => _activeEntries.length;
   List<SplSessionRecord> get sessions => List.unmodifiable(_sessions);
 
-  double get activeDurationSec => _startedAt == null
-      ? 0.0
-      : DateTime.now().difference(_startedAt!).inMilliseconds / 1000.0;
+  double get activeDurationSec =>
+      _startedAt == null ? 0.0 : DateTime.now().difference(_startedAt!).inMilliseconds / 1000.0;
 
   Future<void> initialize() async {
     try {
@@ -102,9 +96,7 @@ class SessionLogger extends ChangeNotifier {
       final raw = prefs.getString(_storageKey);
       if (raw == null || raw.isEmpty) return;
       final list = jsonDecode(raw) as List<dynamic>;
-      _sessions = list
-          .map((e) => SplSessionRecord.fromJson(e as Map<String, dynamic>))
-          .toList();
+      _sessions = list.map((e) => SplSessionRecord.fromJson(e as Map<String, dynamic>)).toList();
       notifyListeners();
     } catch (_) {}
   }
@@ -116,11 +108,7 @@ class SessionLogger extends ChangeNotifier {
     notifyListeners();
   }
 
-  void recordSample({
-    required double splDb,
-    required double peakDb,
-    required double dominantHz,
-  }) {
+  void recordSample({required double splDb, required double peakDb, required double dominantHz}) {
     if (!_recording || _startedAt == null) return;
     _activeEntries.add(
       SplLogEntry(
@@ -155,7 +143,8 @@ class SessionLogger extends ChangeNotifier {
     final laeq = 10.0 * (math.log(math.max(1e-12, sumPow / _activeEntries.length)) / math.ln10);
     final rec = SplSessionRecord(
       id: 'log_${DateTime.now().millisecondsSinceEpoch}',
-      name: customName ??
+      name:
+          customName ??
           'Log ${_startedAt!.month}/${_startedAt!.day} ${_startedAt!.hour.toString().padLeft(2, '0')}:${_startedAt!.minute.toString().padLeft(2, '0')}',
       startedAt: _startedAt!,
       durationSec: dur,
@@ -181,10 +170,12 @@ class SessionLogger extends ChangeNotifier {
   Future<bool> exportSessionCsv(SplSessionRecord s) async {
     try {
       final buf = StringBuffer()
-        ..writeln('# SpectralScan Pro Noise Log: ${s.name}')
+        ..writeln('# ToneBench Noise Log: ${s.name}')
         ..writeln('# Started: ${s.startedAt.toIso8601String()}')
         ..writeln('# Duration: ${s.durationSec.toStringAsFixed(1)} s')
-        ..writeln('# Min: ${s.minDb.toStringAsFixed(1)} dB, Max: ${s.maxDb.toStringAsFixed(1)} dB, LAeq: ${s.laeqDb.toStringAsFixed(1)} dB')
+        ..writeln(
+          '# Min: ${s.minDb.toStringAsFixed(1)} dB, Max: ${s.maxDb.toStringAsFixed(1)} dB, LAeq: ${s.laeqDb.toStringAsFixed(1)} dB',
+        )
         ..writeln('elapsed_sec,spl_db,peak_db,dominant_hz');
       for (final e in s.entries) {
         buf.writeln(
@@ -194,14 +185,8 @@ class SessionLogger extends ChangeNotifier {
       final bytes = Uint8List.fromList(utf8.encode(buf.toString()));
       await SharePlus.instance.share(
         ShareParams(
-          files: [
-            XFile.fromData(
-              bytes,
-              mimeType: 'text/csv',
-              name: 'spectralscan_log_${s.id}.csv',
-            ),
-          ],
-          text: 'SpectralScan Pro SPL Session Log: ${s.name}',
+          files: [XFile.fromData(bytes, mimeType: 'text/csv', name: 'tonebench_log_${s.id}.csv')],
+          text: 'ToneBench SPL Session Log: ${s.name}',
         ),
       );
       return true;
@@ -213,10 +198,7 @@ class SessionLogger extends ChangeNotifier {
   Future<void> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _storageKey,
-        jsonEncode(_sessions.map((s) => s.toJson()).toList()),
-      );
+      await prefs.setString(_storageKey, jsonEncode(_sessions.map((s) => s.toJson()).toList()));
     } catch (_) {}
   }
 }

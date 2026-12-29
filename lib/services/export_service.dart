@@ -1,45 +1,50 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
+import 'package:tonebench/models/analyzer_models.dart';
 
 class ExportService {
   ExportService._();
 
+  /// Opens the share sheet for a file made in memory.
+  static Future<bool> shareBytes(Uint8List bytes, String name, String mimeType) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: mimeType, name: name)],
+          fileNameOverrides: [name],
+        ),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Captures a RepaintBoundary widget as a crisp PNG and opens the share/download sheet.
   static Future<bool> exportWidgetPng(
     GlobalKey boundaryKey, {
-    String filePrefix = 'spectralscan',
+    String filePrefix = 'tonebench',
     double pixelRatio = 2.5,
   }) async {
     try {
       final ctx = boundaryKey.currentContext;
       if (ctx == null) return false;
-      final boundary =
-          ctx.findRenderObject() as RenderRepaintBoundary?;
+      final boundary = ctx.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) return false;
 
       final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return false;
 
       final bytes = byteData.buffer.asUint8List();
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final file = XFile.fromData(
-        bytes,
-        mimeType: 'image/png',
-        name: '${filePrefix}_$stamp.png',
-      );
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [file],
-          text: 'SpectralScan Pro capture',
-        ),
-      );
+      final file = XFile.fromData(bytes, mimeType: 'image/png', name: '${filePrefix}_$stamp.png');
+      await SharePlus.instance.share(ShareParams(files: [file], text: 'ToneBench capture'));
       return true;
     } catch (_) {
       return false;
@@ -53,37 +58,25 @@ class ExportService {
     Float64List? peakDb,
     required int sampleRate,
     required int fftSize,
-    String filePrefix = 'spectralscan_rta',
+    String filePrefix = 'tonebench_rta',
   }) async {
     try {
-      final buf = StringBuffer()
-        ..writeln('frequency_hz,magnitude_dbfs,slow_dbfs,peak_hold_dbfs');
+      final buf = StringBuffer()..writeln('frequency_hz,magnitude_dbfs,slow_dbfs,peak_hold_dbfs');
       final binHz = sampleRate / fftSize;
       for (int i = 1; i < spectrumDb.length; i++) {
         final f = i * binHz;
         if (f < 15.0 || f > 22050.0) continue;
         final fast = spectrumDb[i].toStringAsFixed(2);
-        final slow = slowDb != null && i < slowDb.length
-            ? slowDb[i].toStringAsFixed(2)
-            : '';
-        final peak = peakDb != null && i < peakDb.length
-            ? peakDb[i].toStringAsFixed(2)
-            : '';
+        final slow = slowDb != null && i < slowDb.length ? slowDb[i].toStringAsFixed(2) : '';
+        final peak = peakDb != null && i < peakDb.length ? peakDb[i].toStringAsFixed(2) : '';
         buf.writeln('${f.toStringAsFixed(2)},$fast,$slow,$peak');
       }
 
       final bytes = Uint8List.fromList(utf8.encode(buf.toString()));
       final stamp = DateTime.now().millisecondsSinceEpoch;
-      final file = XFile.fromData(
-        bytes,
-        mimeType: 'text/csv',
-        name: '${filePrefix}_$stamp.csv',
-      );
+      final file = XFile.fromData(bytes, mimeType: 'text/csv', name: '${filePrefix}_$stamp.csv');
       await SharePlus.instance.share(
-        ShareParams(
-          files: [file],
-          text: 'SpectralScan Pro RTA Spectrum CSV',
-        ),
+        ShareParams(files: [file], text: 'ToneBench RTA Spectrum CSV'),
       );
       return true;
     } catch (_) {
@@ -121,13 +114,10 @@ class ExportService {
       final file = XFile.fromData(
         bytes,
         mimeType: 'text/csv',
-        name: 'spectralscan_${safeName.isEmpty ? 'sweep' : safeName}.csv',
+        name: 'tonebench_${safeName.isEmpty ? 'sweep' : safeName}.csv',
       );
       await SharePlus.instance.share(
-        ShareParams(
-          files: [file],
-          text: 'SpectralScan Pro Measurement: ${curve.name}',
-        ),
+        ShareParams(files: [file], text: 'ToneBench Measurement: ${curve.name}'),
       );
       return true;
     } catch (_) {
@@ -144,7 +134,7 @@ class ExportService {
           .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
           .replaceAll(RegExp(r'^_|_$'), '');
       final buf = StringBuffer()
-        ..writeln('* SpectralScan Pro FRD Export')
+        ..writeln('* ToneBench FRD Export')
         ..writeln('* Measurement: ${curve.name}')
         ..writeln('* Channel: ${curve.channel.label}')
         ..writeln('* Sample Rate: ${curve.sampleRate} Hz');
@@ -158,13 +148,10 @@ class ExportService {
       final file = XFile.fromData(
         bytes,
         mimeType: 'text/plain',
-        name: 'spectralscan_${safeName.isEmpty ? 'sweep' : safeName}.frd',
+        name: 'tonebench_${safeName.isEmpty ? 'sweep' : safeName}.frd',
       );
       await SharePlus.instance.share(
-        ShareParams(
-          files: [file],
-          text: 'SpectralScan Pro FRD: ${curve.name}',
-        ),
+        ShareParams(files: [file], text: 'ToneBench FRD: ${curve.name}'),
       );
       return true;
     } catch (_) {

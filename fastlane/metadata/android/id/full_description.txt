@@ -1,1 +1,21 @@
-SpectralScan Pro adalah alat analisis audio lengkap untuk Android: RTA FFT, split waterfall, oscilloscope, sine sweep RT60/EDC, kalkulator mode ruangan, THD/SINAD, SPL/LAeq logger CSV, terapi tinnitus notched noise, dan ekspor PNG/CSV/FRD. Tonton 3 video untuk bebas iklan & Pro hari ini!
+ToneBench mengubah ponsel menjadi alat ukur suara. Tanpa iklan, tanpa pelacakan, dan suara tetap di ponsel Anda.
+
+LIHAT SUARA LANGSUNG
+• Spektrum dengan garis rata-rata dan puncak
+• Waterfall dan bentuk gelombang
+• Grafik layar penuh, tegak atau mendatar
+
+UKUR RUANGAN DAN SPEAKER
+• Sweep dengan pemeriksaan kualitas
+• Waktu gema, keseluruhan dan per nada
+
+BACA, SETEM, DAN UJI
+• Kekerasan suara dengan A, C, dan Z, serta penala
+• Nada uji, derau, dan pemeriksaan polaritas
+• Resonansi ruangan, distorsi, 31 pita, log kebisingan, dan RPM
+
+PRO, SATU PEMBAYARAN
+• Sweep rata-rata, proyek, sebelum dan sesudah, laporan PDF
+• EQ otomatis, garis target, rekam dan putar ulang, berkas audio
+
+Ponsel bukan sound level meter bersertifikat. Sesuaikan dengan meter asli agar lebih tepat.

@@ -1,15 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 enum AnalyzerMode {
-  rta('RTA', Icons.show_chart_rounded),
-  spectrogram('Waterfall', Icons.waves_rounded),
-  scope('Scope', Icons.ssid_chart_rounded),
-  sweep('Sweep', Icons.graphic_eq_rounded),
-  impulse('Impulse', Icons.timeline_rounded),
-  meter('Meter', Icons.speed_rounded),
-  lab('Lab', Icons.science_rounded);
+  rta('RTA', Icons.show_chart_sharp),
+  spectrogram('Waterfall', Icons.waves_sharp),
+  scope('Scope', Icons.ssid_chart_sharp),
+  sweep('Sweep', Icons.graphic_eq_sharp),
+  impulse('Impulse', Icons.timeline_sharp),
+  meter('Meter', Icons.speed_sharp),
+  lab('Lab', Icons.science_sharp);
 
   const AnalyzerMode(this.label, this.icon);
   final String label;
@@ -89,7 +90,7 @@ enum GeneratorSourceType {
   pinkNoise('Pink Noise'),
   whiteNoise('White Noise'),
   brownNoise('Brown Noise'),
-  notchedNoise('Notched Relief'),
+  notchedNoise('Notched Noise'),
   polarityPulse('Polarity Pulse'),
   sineTone('Sine'),
   squareTone('Square'),
@@ -99,8 +100,7 @@ enum GeneratorSourceType {
   const GeneratorSourceType(this.label);
   final String label;
 
-  bool get isNoise =>
-      this == pinkNoise || this == whiteNoise || this == brownNoise;
+  bool get isNoise => this == pinkNoise || this == whiteNoise || this == brownNoise;
 }
 
 enum OutputChannel {
@@ -129,7 +129,8 @@ enum TargetCurveType {
   none('None'),
   flat('Flat (0 dB)'),
   harman('Harman Room'),
-  xCurve('Cinema X-Curve');
+  xCurve('Cinema X-Curve'),
+  custom('Your own');
 
   const TargetCurveType(this.label);
   final String label;
@@ -162,10 +163,9 @@ class PeakInfo {
   final double centsOffset;
 
   String get noteLabel => frequency >= 16 ? '$noteName$octave' : '--';
-  String get formattedFreq =>
-      frequency >= 1000
-          ? '${(frequency / 1000).toStringAsFixed(2)} kHz'
-          : '${frequency.toStringAsFixed(1)} Hz';
+  String get formattedFreq => frequency >= 1000
+      ? '${(frequency / 1000).toStringAsFixed(2)} kHz'
+      : '${frequency.toStringAsFixed(1)} Hz';
 }
 
 class AcousticMetrics {
@@ -202,29 +202,74 @@ class CalibrationProfile {
   bool get isEmpty => frequencies.isEmpty;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'frequencies': frequencies.toList(),
-        'offsetsDb': offsetsDb.toList(),
-        'sensitivityOffsetDb': sensitivityOffsetDb,
-      };
+    'name': name,
+    'frequencies': frequencies.toList(),
+    'offsetsDb': offsetsDb.toList(),
+    'sensitivityOffsetDb': sensitivityOffsetDb,
+  };
 
   factory CalibrationProfile.fromJson(Map<String, dynamic> json) {
     return CalibrationProfile(
       name: json['name'] as String? ?? 'Custom',
       frequencies: Float64List.fromList(
-        ((json['frequencies'] as List?) ?? const [])
-            .map((e) => (e as num).toDouble())
-            .toList(),
+        ((json['frequencies'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList(),
       ),
       offsetsDb: Float64List.fromList(
-        ((json['offsetsDb'] as List?) ?? const [])
-            .map((e) => (e as num).toDouble())
-            .toList(),
+        ((json['offsetsDb'] as List?) ?? const []).map((e) => (e as num).toDouble()).toList(),
       ),
-      sensitivityOffsetDb:
-          (json['sensitivityOffsetDb'] as num?)?.toDouble() ?? 0.0,
+      sensitivityOffsetDb: (json['sensitivityOffsetDb'] as num?)?.toDouble() ?? 0.0,
     );
   }
+}
+
+/// How far a sweep recording can be trusted.
+enum SweepQuality {
+  good,
+  noisy,
+  clipped;
+
+  static SweepQuality? byName(String? name) {
+    for (final q in values) {
+      if (q.name == name) return q;
+    }
+    return null;
+  }
+}
+
+/// A group of measurements for one room or speaker.
+class MeasurementProject {
+  const MeasurementProject({
+    required this.id,
+    required this.name,
+    this.notes = '',
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String notes;
+  final DateTime createdAt;
+
+  MeasurementProject copyWith({String? name, String? notes}) => MeasurementProject(
+    id: id,
+    name: name ?? this.name,
+    notes: notes ?? this.notes,
+    createdAt: createdAt,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'notes': notes,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory MeasurementProject.fromJson(Map<String, dynamic> json) => MeasurementProject(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    notes: json['notes'] as String? ?? '',
+    createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+  );
 }
 
 class MeasurementCurve {
@@ -239,9 +284,17 @@ class MeasurementCurve {
     this.sampleRate = 48000,
     this.channel = OutputChannel.both,
     this.visible = true,
-    this.sourceLabel = 'Sweep',
+    this.sourceLabel = sourceSweep,
     this.metrics,
+    this.projectId,
+    this.quality,
+    this.snrDb,
   });
+
+  static const sourceSweep = 'Sweep';
+  static const sourceDemo = 'Demo Sweep';
+  static const sourceRta = 'RTA';
+  static const sourceAverage = 'Average';
 
   final String id;
   String name;
@@ -255,56 +308,79 @@ class MeasurementCurve {
   bool visible;
   final String sourceLabel;
   final AcousticMetrics? metrics;
+  String? projectId;
+  final SweepQuality? quality;
+
+  /// How far the sweep stood above the room noise at each frequency, if known.
+  final Float64List? snrDb;
+
+  /// Below this the room noise can move the result by more than about 3 dB.
+  static const reliableSnrDb = 10.0;
+
+  bool isReliableAt(int point) => snrDb == null || snrDb![point] >= reliableSnrDb;
 
   Color get color => Color(colorValue);
+  bool get isDemo => sourceLabel == sourceDemo;
+
+  /// Sweeps and averages of sweeps share a level reference. Live snapshots do not.
+  bool get isResponse => sourceLabel != sourceRta;
+
+  static String _packFloats(Float64List values) {
+    final f = Float32List.fromList(values);
+    return base64Encode(f.buffer.asUint8List());
+  }
+
+  static Float64List _unpackFloats(String packed) {
+    final bytes = Uint8List.fromList(base64Decode(packed));
+    return Float64List.fromList(bytes.buffer.asFloat32List());
+  }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'timestamp': timestamp.toIso8601String(),
-        'colorValue': colorValue,
-        'frequencies': frequencies.toList(),
-        'magnitudesDb': magnitudesDb.toList(),
-        'impulseResponse': impulseResponse?.toList(),
-        'sampleRate': sampleRate,
-        'channel': channel.name,
-        'visible': visible,
-        'sourceLabel': sourceLabel,
-        'metrics': metrics == null
-            ? null
-            : {
-                'rt60Ms': metrics!.rt60Ms,
-                'edtMs': metrics!.edtMs,
-                'c50Db': metrics!.c50Db,
-                'c80Db': metrics!.c80Db,
-                'peakTimeMs': metrics!.peakTimeMs,
-                'peakToFloorDb': metrics!.peakToFloorDb,
-              },
-      };
+    'id': id,
+    'name': name,
+    'timestamp': timestamp.toIso8601String(),
+    'colorValue': colorValue,
+    'frequencies': frequencies.toList(),
+    'magnitudesDb': magnitudesDb.toList(),
+    'irPacked': impulseResponse == null ? null : _packFloats(impulseResponse!),
+    'projectId': projectId,
+    'quality': quality?.name,
+    'snrPacked': snrDb == null ? null : _packFloats(snrDb!),
+    'sampleRate': sampleRate,
+    'channel': channel.name,
+    'visible': visible,
+    'sourceLabel': sourceLabel,
+    'metrics': metrics == null
+        ? null
+        : {
+            'rt60Ms': metrics!.rt60Ms,
+            'edtMs': metrics!.edtMs,
+            'c50Db': metrics!.c50Db,
+            'c80Db': metrics!.c80Db,
+            'peakTimeMs': metrics!.peakTimeMs,
+            'peakToFloorDb': metrics!.peakToFloorDb,
+          },
+  };
 
   factory MeasurementCurve.fromJson(Map<String, dynamic> json) {
     final m = json['metrics'] as Map<String, dynamic>?;
-    final irList = json['impulseResponse'] as List?;
+    final irPacked = json['irPacked'] as String?;
+    final snrPacked = json['snrPacked'] as String?;
     return MeasurementCurve(
       id: json['id'] as String,
       name: json['name'] as String,
-      timestamp:
-          DateTime.tryParse(json['timestamp'] as String? ?? '') ??
-          DateTime.now(),
+      timestamp: DateTime.tryParse(json['timestamp'] as String? ?? '') ?? DateTime.now(),
       colorValue: json['colorValue'] as int? ?? 0xFF00E5FF,
       frequencies: Float64List.fromList(
         (json['frequencies'] as List).map((e) => (e as num).toDouble()).toList(),
       ),
       magnitudesDb: Float64List.fromList(
-        (json['magnitudesDb'] as List)
-            .map((e) => (e as num).toDouble())
-            .toList(),
+        (json['magnitudesDb'] as List).map((e) => (e as num).toDouble()).toList(),
       ),
-      impulseResponse: irList == null
-          ? null
-          : Float64List.fromList(
-              irList.map((e) => (e as num).toDouble()).toList(),
-            ),
+      impulseResponse: irPacked == null ? null : _unpackFloats(irPacked),
+      projectId: json['projectId'] as String?,
+      quality: SweepQuality.byName(json['quality'] as String?),
+      snrDb: snrPacked == null ? null : _unpackFloats(snrPacked),
       sampleRate: json['sampleRate'] as int? ?? 48000,
       channel: OutputChannel.values.firstWhere(
         (c) => c.name == json['channel'],
@@ -330,20 +406,18 @@ class MeasurementCurve {
 
   static List<MeasurementCurve> decodeList(String raw) {
     final decoded = jsonDecode(raw) as List<dynamic>;
-    return decoded
-        .map((e) => MeasurementCurve.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return decoded.map((e) => MeasurementCurve.fromJson(e as Map<String, dynamic>)).toList();
   }
 }
 
 class AppSettings {
   const AppSettings({
-    this.themeId = 'obsidian_cyan',
+    this.themeId = 'workbench',
     this.colormapId = 'inferno',
     this.fftSize = 4096,
     this.windowType = WindowType.hann,
     this.octaveSmoothing = OctaveSmoothing.oct12,
-    this.weighting = FrequencyWeighting.z,
+    this.weighting = FrequencyWeighting.a,
     this.frequencyScale = FrequencyScale.logarithmic,
     this.spectrogramLinear = false,
     this.minDb = -120.0,
@@ -379,6 +453,13 @@ class AppSettings {
     this.roomWidthM = 4.1,
     this.roomHeightM = 2.7,
     this.showRoomModeOverlay = false,
+    this.keepScreenOn = true,
+    this.inputDeviceId = '',
+    this.activeProjectId = '',
+    this.rawMicrophone = true,
+    this.legendX,
+    this.legendY,
+    this.shadeUnreliable = true,
   });
 
   final String themeId;
@@ -422,6 +503,32 @@ class AppSettings {
   final double roomWidthM;
   final double roomHeightM;
   final bool showRoomModeOverlay;
+  final bool keepScreenOn;
+
+  /// Empty means the phone chooses the microphone.
+  final String inputDeviceId;
+
+  /// Empty means new sweeps are not added to a project.
+  final String activeProjectId;
+
+  /// Asks Android for sound without gain control or noise reduction.
+  final bool rawMicrophone;
+
+  /// Where the chart labels were dragged to, from 0 to 1. Null means the corner
+  /// in [legendPosition].
+  final double? legendX;
+  final double? legendY;
+
+  /// Shades the parts of a sweep that the room noise makes uncertain.
+  final bool shadeUnreliable;
+
+  /// Puts the chart labels back in a corner.
+  AppSettings withLegendCorner(LegendPosition position) => AppSettings.fromJson(
+    toJson()
+      ..['legendPosition'] = position.name
+      ..['legendX'] = null
+      ..['legendY'] = null,
+  );
 
   AppSettings copyWith({
     String? themeId,
@@ -465,6 +572,13 @@ class AppSettings {
     double? roomWidthM,
     double? roomHeightM,
     bool? showRoomModeOverlay,
+    bool? keepScreenOn,
+    String? inputDeviceId,
+    String? activeProjectId,
+    bool? rawMicrophone,
+    double? legendX,
+    double? legendY,
+    bool? shadeUnreliable,
   }) {
     return AppSettings(
       themeId: themeId ?? this.themeId,
@@ -489,8 +603,7 @@ class AppSettings {
       showHumMarkers: showHumMarkers ?? this.showHumMarkers,
       labelScale: labelScale ?? this.labelScale,
       splCalibrationOffset: splCalibrationOffset ?? this.splCalibrationOffset,
-      autoReleaseMicInBackground:
-          autoReleaseMicInBackground ?? this.autoReleaseMicInBackground,
+      autoReleaseMicInBackground: autoReleaseMicInBackground ?? this.autoReleaseMicInBackground,
       spectrogramAutoDb: spectrogramAutoDb ?? this.spectrogramAutoDb,
       spectrogramFloorDb: spectrogramFloorDb ?? this.spectrogramFloorDb,
       spectrogramCeilDb: spectrogramCeilDb ?? this.spectrogramCeilDb,
@@ -509,56 +622,70 @@ class AppSettings {
       roomWidthM: roomWidthM ?? this.roomWidthM,
       roomHeightM: roomHeightM ?? this.roomHeightM,
       showRoomModeOverlay: showRoomModeOverlay ?? this.showRoomModeOverlay,
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      inputDeviceId: inputDeviceId ?? this.inputDeviceId,
+      activeProjectId: activeProjectId ?? this.activeProjectId,
+      rawMicrophone: rawMicrophone ?? this.rawMicrophone,
+      legendX: legendX ?? this.legendX,
+      legendY: legendY ?? this.legendY,
+      shadeUnreliable: shadeUnreliable ?? this.shadeUnreliable,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'themeId': themeId,
-        'colormapId': colormapId,
-        'fftSize': fftSize,
-        'windowType': windowType.name,
-        'octaveSmoothing': octaveSmoothing.name,
-        'weighting': weighting.name,
-        'frequencyScale': frequencyScale.name,
-        'spectrogramLinear': spectrogramLinear,
-        'minDb': minDb,
-        'maxDb': maxDb,
-        'fastSmoothing': fastSmoothing,
-        'slowSmoothing': slowSmoothing,
-        'showFastLine': showFastLine,
-        'showSlowLine': showSlowLine,
-        'showFill': showFill,
-        'peakHoldMode': peakHoldMode.name,
-        'peakDecayDbPerSec': peakDecayDbPerSec,
-        'showSubgrid': showSubgrid,
-        'showHarmonics': showHarmonics,
-        'showHumMarkers': showHumMarkers,
-        'labelScale': labelScale,
-        'splCalibrationOffset': splCalibrationOffset,
-        'autoReleaseMicInBackground': autoReleaseMicInBackground,
-        'spectrogramAutoDb': spectrogramAutoDb,
-        'spectrogramFloorDb': spectrogramFloorDb,
-        'spectrogramCeilDb': spectrogramCeilDb,
-        'legendPosition': legendPosition.name,
-        'targetCurve': targetCurve.name,
-        'sweepDurationSec': sweepDurationSec,
-        'sweepChannel': sweepChannel.name,
-        'useDemoMode': useDemoMode,
-        'demoPreset': demoPreset.name,
-        'applyMicCalibration': applyMicCalibration,
-        'rtaDisplayStyle': rtaDisplayStyle.name,
-        'showSplitWaterfall': showSplitWaterfall,
-        'hasSeenOnboarding': hasSeenOnboarding,
-        'languageCode': languageCode,
-        'roomLengthM': roomLengthM,
-        'roomWidthM': roomWidthM,
-        'roomHeightM': roomHeightM,
-        'showRoomModeOverlay': showRoomModeOverlay,
-      };
+    'themeId': themeId,
+    'colormapId': colormapId,
+    'fftSize': fftSize,
+    'windowType': windowType.name,
+    'octaveSmoothing': octaveSmoothing.name,
+    'weighting': weighting.name,
+    'frequencyScale': frequencyScale.name,
+    'spectrogramLinear': spectrogramLinear,
+    'minDb': minDb,
+    'maxDb': maxDb,
+    'fastSmoothing': fastSmoothing,
+    'slowSmoothing': slowSmoothing,
+    'showFastLine': showFastLine,
+    'showSlowLine': showSlowLine,
+    'showFill': showFill,
+    'peakHoldMode': peakHoldMode.name,
+    'peakDecayDbPerSec': peakDecayDbPerSec,
+    'showSubgrid': showSubgrid,
+    'showHarmonics': showHarmonics,
+    'showHumMarkers': showHumMarkers,
+    'labelScale': labelScale,
+    'splCalibrationOffset': splCalibrationOffset,
+    'autoReleaseMicInBackground': autoReleaseMicInBackground,
+    'spectrogramAutoDb': spectrogramAutoDb,
+    'spectrogramFloorDb': spectrogramFloorDb,
+    'spectrogramCeilDb': spectrogramCeilDb,
+    'legendPosition': legendPosition.name,
+    'targetCurve': targetCurve.name,
+    'sweepDurationSec': sweepDurationSec,
+    'sweepChannel': sweepChannel.name,
+    'useDemoMode': useDemoMode,
+    'demoPreset': demoPreset.name,
+    'applyMicCalibration': applyMicCalibration,
+    'rtaDisplayStyle': rtaDisplayStyle.name,
+    'showSplitWaterfall': showSplitWaterfall,
+    'hasSeenOnboarding': hasSeenOnboarding,
+    'languageCode': languageCode,
+    'roomLengthM': roomLengthM,
+    'roomWidthM': roomWidthM,
+    'roomHeightM': roomHeightM,
+    'showRoomModeOverlay': showRoomModeOverlay,
+    'keepScreenOn': keepScreenOn,
+    'inputDeviceId': inputDeviceId,
+    'activeProjectId': activeProjectId,
+    'rawMicrophone': rawMicrophone,
+    'legendX': legendX,
+    'legendY': legendY,
+    'shadeUnreliable': shadeUnreliable,
+  };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
-      themeId: json['themeId'] as String? ?? 'obsidian_cyan',
+      themeId: json['themeId'] as String? ?? 'workbench',
       colormapId: json['colormapId'] as String? ?? 'inferno',
       fftSize: json['fftSize'] as int? ?? 4096,
       windowType: WindowType.values.firstWhere(
@@ -571,7 +698,7 @@ class AppSettings {
       ),
       weighting: FrequencyWeighting.values.firstWhere(
         (e) => e.name == json['weighting'],
-        orElse: () => FrequencyWeighting.z,
+        orElse: () => FrequencyWeighting.a,
       ),
       frequencyScale: FrequencyScale.values.firstWhere(
         (e) => e.name == json['frequencyScale'],
@@ -594,15 +721,11 @@ class AppSettings {
       showHarmonics: json['showHarmonics'] as bool? ?? true,
       showHumMarkers: json['showHumMarkers'] as bool? ?? false,
       labelScale: (json['labelScale'] as num?)?.toDouble() ?? 1.0,
-      splCalibrationOffset:
-          (json['splCalibrationOffset'] as num?)?.toDouble() ?? 94.0,
-      autoReleaseMicInBackground:
-          json['autoReleaseMicInBackground'] as bool? ?? true,
+      splCalibrationOffset: (json['splCalibrationOffset'] as num?)?.toDouble() ?? 94.0,
+      autoReleaseMicInBackground: json['autoReleaseMicInBackground'] as bool? ?? true,
       spectrogramAutoDb: json['spectrogramAutoDb'] as bool? ?? true,
-      spectrogramFloorDb:
-          (json['spectrogramFloorDb'] as num?)?.toDouble() ?? -100.0,
-      spectrogramCeilDb:
-          (json['spectrogramCeilDb'] as num?)?.toDouble() ?? -10.0,
+      spectrogramFloorDb: (json['spectrogramFloorDb'] as num?)?.toDouble() ?? -100.0,
+      spectrogramCeilDb: (json['spectrogramCeilDb'] as num?)?.toDouble() ?? -10.0,
       legendPosition: LegendPosition.values.firstWhere(
         (e) => e.name == json['legendPosition'],
         orElse: () => LegendPosition.topRight,
@@ -633,6 +756,13 @@ class AppSettings {
       roomWidthM: (json['roomWidthM'] as num?)?.toDouble() ?? 4.1,
       roomHeightM: (json['roomHeightM'] as num?)?.toDouble() ?? 2.7,
       showRoomModeOverlay: json['showRoomModeOverlay'] as bool? ?? false,
+      keepScreenOn: json['keepScreenOn'] as bool? ?? true,
+      inputDeviceId: json['inputDeviceId'] as String? ?? '',
+      activeProjectId: json['activeProjectId'] as String? ?? '',
+      rawMicrophone: json['rawMicrophone'] as bool? ?? true,
+      legendX: (json['legendX'] as num?)?.toDouble(),
+      legendY: (json['legendY'] as num?)?.toDouble(),
+      shadeUnreliable: json['shadeUnreliable'] as bool? ?? true,
     );
   }
 }

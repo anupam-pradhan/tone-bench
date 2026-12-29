@@ -16,7 +16,7 @@ class DecodedWav {
   final double durationSec;
 }
 
-/// Pure-Dart WAV decoder supporting 16-bit PCM, 24-bit PCM, and 32-bit IEEE Float.
+/// Reads 8, 16, 24 and 32-bit PCM and 32-bit float WAV files.
 class WavDecoder {
   WavDecoder._();
 
@@ -24,8 +24,7 @@ class WavDecoder {
     if (bytes.lengthInBytes < 44) return null;
     final view = ByteData.sublistView(bytes);
 
-    String ascii(int offset, int len) =>
-        String.fromCharCodes(bytes.sublist(offset, offset + len));
+    String ascii(int offset, int len) => String.fromCharCodes(bytes.sublist(offset, offset + len));
 
     if (ascii(0, 4) != 'RIFF' || ascii(8, 4) != 'WAVE') return null;
 
@@ -46,6 +45,10 @@ class WavDecoder {
         channels = view.getUint16(payloadStart + 2, Endian.little);
         sampleRate = view.getUint32(payloadStart + 4, Endian.little);
         bitsPerSample = view.getUint16(payloadStart + 14, Endian.little);
+        // "Extensible" files keep the real format further on.
+        if (audioFormat == 0xFFFE && chunkSize >= 26 && payloadStart + 26 <= bytes.lengthInBytes) {
+          audioFormat = view.getUint16(payloadStart + 24, Endian.little);
+        }
       } else if (chunkId == 'data') {
         dataOffset = payloadStart;
         dataSize = chunkSize.clamp(0, bytes.lengthInBytes - payloadStart);
@@ -55,6 +58,8 @@ class WavDecoder {
     }
 
     if (dataOffset == null || channels < 1 || sampleRate <= 0) return null;
+    // Compressed sound can also sit inside a WAV file. Let the phone decode that.
+    if (audioFormat != 1 && audioFormat != 3) return null;
     final bytesPerSample = bitsPerSample ~/ 8;
     final frameBytes = bytesPerSample * channels;
     if (frameBytes <= 0) return null;
@@ -79,6 +84,8 @@ class WavDecoder {
           int v = bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16);
           if ((v & 0x800000) != 0) v |= ~0xFFFFFF;
           sum += v / 8388608.0;
+        } else if (bitsPerSample == 32 && audioFormat == 1) {
+          sum += view.getInt32(pos, Endian.little) / 2147483648.0;
         } else if (bitsPerSample == 8) {
           sum += (bytes[pos] - 128) / 128.0;
         } else {

@@ -32,11 +32,7 @@ class FastFFT {
     }
   }
 
-  static void _transform(
-    Float64List real,
-    Float64List imag, {
-    required bool inverse,
-  }) {
+  static void _transform(Float64List real, Float64List imag, {required bool inverse}) {
     final n = real.length;
     final plan = _getPlan(n);
     final bitRev = plan.bitRev;
@@ -90,9 +86,9 @@ class FastFFT {
 
 class _FftPlan {
   _FftPlan(this.n)
-      : bitRev = Int32List(n),
-        cosTable = Float64List(n >> 1),
-        sinTable = Float64List(n >> 1) {
+    : bitRev = Int32List(n),
+      cosTable = Float64List(n >> 1),
+      sinTable = Float64List(n >> 1) {
     int bits = 0;
     while ((1 << bits) < n) {
       bits++;

@@ -1,1 +1,21 @@
-SpectralScan Pro bietet professionelle Audioanalyse auf Android: Echtzeit-FFT RTA, Split-Wasserfall, Oszilloskop, Sinus-Sweep mit RT60/EDC, Raummoden-Rechner, THD/SINAD, dBA/LAeq-Pegelmesser mit CSV-Logger, Tinnitus-Notch-Rauschen und PNG/CSV/FRD-Export. 3 Videos ansehen = heute werbefrei Pro!
+ToneBench macht dein Handy zu einem Satz von Klangmessgeräten. Ohne Werbung, ohne Tracking, und dein Klang bleibt auf dem Handy.
+
+KLANG LIVE SEHEN
+• Spektrum mit Durchschnitts- und Spitzenlinie
+• Wasserfall und Oszilloskop
+• Diagramme im Vollbild, hoch oder quer
+
+RÄUME UND LAUTSPRECHER MESSEN
+• Sweep mit Qualitätsprüfung
+• Nachhallzeit, insgesamt und je Tonhöhe
+
+ABLESEN, STIMMEN, TESTEN
+• Lautstärke mit A, C und Z, Stimmgerät
+• Testtöne, Rauschen und Polaritätsprüfung
+• Raumresonanzen, Verzerrung, 31 Bänder, Lärmprotokoll, Drehzahl
+
+PRO, EINE ZAHLUNG
+• Gemittelte Sweeps, Projekte, Vorher und nachher, PDF-Bericht
+• Automatischer EQ, eigene Zielkurve, Aufnehmen und Wiedergeben, Audiodateien
+
+Ein Handy ist kein geeichter Schallpegelmesser. Gleiche es für genauere Werte mit einem echten Messgerät ab.

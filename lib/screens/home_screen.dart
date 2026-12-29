@@ -1,41 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/l10n/app_strings.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
-import 'package:spectral_scan_pro/screens/onboarding_screen.dart';
-import 'package:spectral_scan_pro/services/ad_service.dart';
-import 'package:spectral_scan_pro/services/audio_engine.dart';
-import 'package:spectral_scan_pro/services/billing_service.dart';
-import 'package:spectral_scan_pro/services/export_service.dart';
-import 'package:spectral_scan_pro/services/review_service.dart';
-import 'package:spectral_scan_pro/services/session_logger.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
-import 'package:spectral_scan_pro/widgets/about_pro_sheet.dart';
-import 'package:spectral_scan_pro/widgets/acoustics_lab_panel.dart';
-import 'package:spectral_scan_pro/widgets/ad_banner_bar.dart';
-import 'package:spectral_scan_pro/widgets/ad_unlock_sheet.dart';
-import 'package:spectral_scan_pro/widgets/curves_sheet.dart';
-import 'package:spectral_scan_pro/widgets/generator_sheet.dart';
-import 'package:spectral_scan_pro/widgets/impulse_plot.dart';
-import 'package:spectral_scan_pro/widgets/meter_panel.dart';
-import 'package:spectral_scan_pro/widgets/oscilloscope_view.dart';
-import 'package:spectral_scan_pro/widgets/rta_plot.dart';
-import 'package:spectral_scan_pro/widgets/settings_sheet.dart';
-import 'package:spectral_scan_pro/widgets/spectrogram_view.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/screens/generator_panel.dart';
+import 'package:tonebench/screens/measurements_page.dart';
+import 'package:tonebench/screens/onboarding_screen.dart';
+import 'package:tonebench/screens/pro_page.dart';
+import 'package:tonebench/screens/room_panel.dart';
+import 'package:tonebench/screens/settings_page.dart';
+import 'package:tonebench/screens/tools_panel.dart';
+import 'package:tonebench/services/audio_engine.dart';
+import 'package:tonebench/services/export_service.dart';
+import 'package:tonebench/services/billing_service.dart';
+import 'package:tonebench/services/review_service.dart';
+import 'package:tonebench/services/session_logger.dart';
+import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/meter_panel.dart';
+import 'package:tonebench/widgets/oscilloscope_view.dart';
+import 'package:tonebench/widgets/replay_bar.dart';
+import 'package:tonebench/widgets/rta_plot.dart';
+import 'package:tonebench/widgets/spectrogram_view.dart';
+import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
+
+enum HomeTab {
+  sound('Sound', Icons.graphic_eq_sharp),
+  room('Room', Icons.speaker_sharp),
+  meter('Meter', Icons.speed_sharp),
+  generator('Generator', Icons.volume_up_sharp),
+  tools('Tools', Icons.handyman_sharp);
+
+  const HomeTab(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+enum SoundView {
+  spectrum('Spectrum'),
+  waterfall('Waterfall'),
+  scope('Scope');
+
+  const SoundView(this.label);
+  final String label;
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.engine,
-    required this.adService,
-    required this.billingService,
+    required this.billing,
     required this.sessionLogger,
   });
 
   final AudioEngine engine;
-  final AdService adService;
-  final BillingService billingService;
+  final BillingService billing;
   final SessionLogger sessionLogger;
 
   @override
@@ -44,1022 +63,591 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _exportKey = GlobalKey();
-  AnalyzerMode _mode = AnalyzerMode.rta;
+  HomeTab _tab = HomeTab.sound;
+  SoundView _view = SoundView.spectrum;
   bool _cursorMode = false;
-  bool _showLiveCurves = true;
-  ImpulseDisplayMode _impulseMode = ImpulseDisplayMode.etcDb;
+
+  /// Hides the controls, so the chart fills the screen.
+  bool _fullChart = false;
 
   AudioEngine get engine => widget.engine;
-  AdService get ads => widget.adService;
-  BillingService get billing => widget.billingService;
-  SessionLogger get logger => widget.sessionLogger;
-  AppStrings get s => AppStrings(engine.settings.languageCode);
+  BillingService get billing => widget.billing;
+  AppSettings get settings => engine.settings;
+  StudioThemePreset get theme => AppThemes.byId(settings.themeId);
 
-  void _setMode(AnalyzerMode mode) {
-    if (_mode == mode) return;
+  void _setTab(HomeTab tab) {
+    if (_tab == tab) return;
     HapticFeedback.selectionClick();
-    setState(() => _mode = mode);
+    setState(() => _tab = tab);
   }
 
-  void _openGenerator() {
-    HapticFeedback.lightImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => GeneratorSheet(
-        engine: engine,
-        theme: AppThemes.byId(engine.settings.themeId),
-      ),
-    );
-  }
+  void _openPro() => openPage(context, ProPage(billing: billing, engine: engine));
 
-  void _openCurves() {
-    HapticFeedback.lightImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => CurvesSheet(
-        engine: engine,
-        theme: AppThemes.byId(engine.settings.themeId),
-      ),
-    );
-  }
+  void _openSettings() => openPage(context, SettingsPage(engine: engine, billing: billing));
 
-  void _openSettings() {
-    HapticFeedback.lightImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SettingsSheet(
-        engine: engine,
-        theme: AppThemes.byId(engine.settings.themeId),
-      ),
-    );
-  }
+  void _openMeasurements() => openPage(context, MeasurementsPage(engine: engine, billing: billing));
 
-  void _openAdUnlock() {
-    HapticFeedback.lightImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => AdUnlockSheet(
-        adService: ads,
-        billingService: billing,
-        theme: AppThemes.byId(engine.settings.themeId),
-      ),
-    );
-  }
-
-  void _openAboutPro() {
-    HapticFeedback.lightImpact();
-    final theme = AppThemes.byId(engine.settings.themeId);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => AboutProSheet(
-        theme: theme,
-        onReplayOnboarding: () {
-          engine.updateSettings(
-            engine.settings.copyWith(hasSeenOnboarding: false),
-          );
-        },
-      ),
-    );
-  }
-
-  void _showSnack(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg, style: const TextStyle(fontSize: 12.5)),
-        duration: const Duration(milliseconds: 1900),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  Future<void> _handleExport(String action) async {
-    HapticFeedback.lightImpact();
-    bool ok = false;
-    if (action == 'png') {
-      ok = await ExportService.exportWidgetPng(
-        _exportKey,
-        filePrefix: 'spectralscan_${_mode.name}',
-      );
-    } else if (action == 'csv') {
-      ok = await ExportService.exportSpectrumCsv(
-        spectrumDb: engine.fastDb,
-        slowDb: engine.slowDb,
-        peakDb: engine.peakHoldDb,
-        sampleRate: AudioEngine.sampleRate,
-        fftSize: engine.settings.fftSize,
-      );
-    } else if (action == 'frd') {
-      if (!billing.isPro && !ads.isDayPassActive) {
-        _showSnack('FRD export is a Pro feature — watch 3 videos today or unlock once!');
-        _openAdUnlock();
-        return;
-      }
-      final snap = await engine.snapshotCurrentRta(
-        customName: 'Export_${DateTime.now().hour}${DateTime.now().minute}',
-      );
-      ok = await ExportService.exportCurveFrd(snap);
+  Future<void> _useMicrophone() async {
+    await engine.retryMicrophone();
+    if (engine.micProblem == MicProblem.denied) {
+      // Android stops asking after two refusals, so offer the system page.
+      if (await Permission.microphone.isPermanentlyDenied) await openAppSettings();
     }
+  }
+
+  Future<void> _toggleRecording() async {
+    if (engine.isRecordingClip) {
+      await engine.stopRecording();
+      return;
+    }
+    if (!await requirePro(context, billing, engine) || !mounted) return;
+    if (engine.isDemoActive) {
+      showMessage(context, tr('Turn on the microphone to record.'));
+      return;
+    }
+    engine.startRecording();
+    showMessage(
+      context,
+      tr('Recording. It stops after {n} minutes.', {'n': AudioEngine.maxRecordingSec ~/ 60}),
+    );
+  }
+
+  Future<void> _export(String kind) async {
+    final ok = kind == 'png'
+        ? await ExportService.exportWidgetPng(_exportKey, filePrefix: 'tonebench_${_view.name}')
+        : await ExportService.exportSpectrumCsv(
+            spectrumDb: engine.fastDb,
+            slowDb: engine.slowDb,
+            peakDb: engine.peakHoldDb,
+            sampleRate: AudioEngine.sampleRate,
+            fftSize: settings.fftSize,
+          );
+    if (!mounted) return;
     if (ok) {
       ReviewService.recordSuccessAction();
     } else {
-      _showSnack('Export ready — sharing not available in this preview.');
+      showMessage(context, tr('The file could not be shared. Please try again.'));
     }
   }
-
-  Future<void> _matchToneAndOpen(double freqHz) async {
-    await engine.setGeneratorConfig(
-      source: GeneratorSourceType.sineTone,
-      frequencyHz: freqHz,
-    );
-    _openGenerator();
-  }
-
-  String _modeLabel(AnalyzerMode m) => switch (m) {
-        AnalyzerMode.rta => s.get('tab_rta'),
-        AnalyzerMode.spectrogram => s.get('tab_waterfall'),
-        AnalyzerMode.scope => s.get('tab_scope'),
-        AnalyzerMode.sweep => s.get('tab_sweep'),
-        AnalyzerMode.impulse => s.get('tab_impulse'),
-        AnalyzerMode.meter => s.get('tab_meter'),
-        AnalyzerMode.lab => s.get('tab_lab'),
-      };
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([engine, ads, billing]),
+      listenable: Listenable.merge([engine, billing]),
       builder: (context, _) {
-        final theme = AppThemes.byId(engine.settings.themeId);
-
-        if (engine.initialized && !engine.settings.hasSeenOnboarding) {
+        final t = theme;
+        if (!engine.initialized) {
+          return Scaffold(
+            backgroundColor: t.background,
+            body: Center(child: BrandMark(size: 72)),
+          );
+        }
+        if (!settings.hasSeenOnboarding) {
           return OnboardingScreen(
-            theme: theme,
-            onGetStarted: () {
-              HapticFeedback.mediumImpact();
-              engine.updateSettings(
-                engine.settings.copyWith(hasSeenOnboarding: true),
-              );
+            theme: t,
+            onGetStarted: () async {
+              engine.updateSettings(settings.copyWith(hasSeenOnboarding: true));
+              await engine.start();
             },
           );
         }
 
-        final isWide = MediaQuery.of(context).size.width >= 760;
-
-        return Scaffold(
-          backgroundColor: theme.background,
-          body: SafeArea(
-            child: Row(
-              children: [
-                if (isWide) _buildSideRail(theme),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _buildTopBar(theme),
-                      Expanded(
-                        child: RepaintBoundary(
-                          key: _exportKey,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.015),
-                                  end: Offset.zero,
-                                ).animate(anim),
-                                child: child,
-                              ),
-                            ),
-                            child: KeyedSubtree(
-                              key: ValueKey('${_mode.name}_${engine.settings.showSplitWaterfall}'),
-                              child: _buildActiveView(theme),
-                            ),
+        final window = MediaQuery.sizeOf(context);
+        // A phone on its side is short, so the tabs move to the edge there too.
+        final wide = window.width >= 760 || window.height < 480;
+        final full = _fullChart && (_tab == HomeTab.sound || _tab == HomeTab.room);
+        return PopScope(
+          canPop: !full,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) setState(() => _fullChart = false);
+          },
+          child: Scaffold(
+            backgroundColor: t.background,
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (wide && !full) _rail(t),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        if (!full) _topBar(t),
+                        if (engine.isDemoActive) _demoNotice(t),
+                        if (engine.isReplaying) ReplayBar(engine: engine, theme: t),
+                        Expanded(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Appear(key: ValueKey(_tab), child: _body(t)),
+                              if (full)
+                                Positioned(
+                                  left: 48,
+                                  bottom: 30,
+                                  child: IconButton.filled(
+                                    tooltip: tr('Show controls'),
+                                    onPressed: () => setState(() => _fullChart = false),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: t.surfaceElevated,
+                                      foregroundColor: t.textPrimary,
+                                    ),
+                                    icon: const Icon(Icons.fullscreen_exit_sharp),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                      ),
-                      if (_mode == AnalyzerMode.sweep) _buildSweepBar(theme),
-                      _buildQuickToolbar(theme),
-                      AdBannerBar(
-                        adService: ads,
-                        billingService: billing,
-                        theme: theme,
-                        onTapRemoveAds: _openAdUnlock,
-                      ),
-                      if (!isWide) _buildBottomNav(theme),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            bottomNavigationBar: wide || full ? null : _bottomNav(t),
           ),
         );
       },
     );
   }
 
-  Widget _buildTopBar(StudioThemePreset theme) {
-    final peak = engine.dominantPeak;
-    final spl = engine.splFast.clamp(0, 140);
-    final weightBadge = switch (engine.settings.weighting) {
-      FrequencyWeighting.a => 'dBA',
-      FrequencyWeighting.c => 'dBC',
-      FrequencyWeighting.z => 'dBZ',
-    };
-    final proActive = billing.isPro || ads.isDayPassActive;
+  Widget _demoNotice(StudioThemePreset t) {
+    final text = settings.useDemoMode
+        ? tr('Demo sound. Not real readings.')
+        : switch (engine.micProblem) {
+            MicProblem.denied => tr('Microphone is off. Showing demo sound, not real readings.'),
+            _ => tr('Microphone not available. Showing demo sound, not real readings.'),
+          };
+    return NoticeBar(
+      theme: t,
+      icon: Icons.mic_off_sharp,
+      text: text,
+      color: t.warning,
+      actionLabel: tr('Use mic'),
+      onAction: _useMicrophone,
+    );
+  }
 
+  Widget _topBar(StudioThemePreset t) {
+    final (status, color) = engine.isReplaying
+        ? (tr('Replay'), t.secondary)
+        : engine.isRecordingClip
+        ? (tr('Recording {n} s', {'n': engine.recordingSec.floor()}), t.danger)
+        : engine.isPaused
+        ? (tr('Paused'), t.warning)
+        : (engine.isDemoActive ? (tr('Demo'), t.warning) : (tr('Listening'), t.success));
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(bottom: BorderSide(color: theme.border)),
-      ),
+      color: t.surface,
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
       child: Row(
         children: [
-          InkWell(
-            onTap: _openAboutPro,
-            borderRadius: BorderRadius.circular(10),
+          Expanded(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [theme.primary, theme.secondary],
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.graphic_eq_rounded,
-                    size: 18,
-                    color: theme.isDark ? const Color(0xFF061014) : Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'SpectralScan',
-                      style: TextStyle(
-                        color: theme.textPrimary,
-                        fontSize: 12.8,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                        height: 1.05,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 5.5,
-                          height: 5.5,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: engine.isPaused
-                                ? theme.warning
-                                : (engine.micActive ? theme.success : theme.primary),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          engine.isPaused
-                              ? 'FROZEN'
-                              : (engine.micActive ? 'MIC 48k' : 'DEMO'),
-                          style: AppThemes.monoStyle.copyWith(
-                            color: theme.textMuted,
-                            fontSize: 8.8,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Spacer(),
-          // Live SPL pill
-          InkWell(
-            onTap: () => _setMode(AnalyzerMode.meter),
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
-              decoration: BoxDecoration(
-                color: theme.surfaceElevated,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  color: spl >= 85 ? theme.warning.withValues(alpha: 0.65) : theme.border,
-                ),
-              ),
-              child: Text(
-                '${spl.toStringAsFixed(0)} $weightBadge',
-                style: AppThemes.monoStyle.copyWith(
-                  color: spl >= 85 ? theme.warning : theme.primary,
-                  fontSize: 10.2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          // Peak Hz / Note pill
-          InkWell(
-            onTap: () => _setMode(AnalyzerMode.meter),
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
-              decoration: BoxDecoration(
-                color: theme.surfaceElevated,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: theme.border),
-              ),
-              child: Text(
-                peak.frequency >= 20
-                    ? '${peak.frequency >= 1000 ? '${(peak.frequency / 1000).toStringAsFixed(1)}k' : peak.frequency.round()}Hz'
-                    : '-- Hz',
-                style: AppThemes.monoStyle.copyWith(
-                  color: theme.secondary,
-                  fontSize: 10.2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          // Crown pill: opens 3-video day pass / lifetime unlock sheet
-          InkWell(
-            onTap: _openAdUnlock,
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
-              decoration: BoxDecoration(
-                color: proActive
-                    ? theme.success.withValues(alpha: 0.16)
-                    : theme.secondary.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  color: proActive ? theme.success : theme.secondary,
-                ),
-              ),
-              child: Text(
-                billing.isPro
-                    ? 'PRO'
-                    : (ads.isDayPassActive ? 'DAY' : '${ads.videosWatchedToday}/3'),
-                style: AppThemes.monoStyle.copyWith(
-                  color: proActive ? theme.success : theme.secondary,
-                  fontSize: 9.8,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: s.get('generator_title'),
-            onPressed: _openGenerator,
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            icon: Icon(
-              engine.generatorPlaying ? Icons.volume_up_rounded : Icons.campaign_rounded,
-              color: engine.generatorPlaying ? theme.secondary : theme.textSecondary,
-              size: 19,
-            ),
-          ),
-          IconButton(
-            tooltip: s.get('settings_title'),
-            onPressed: _openSettings,
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            icon: Icon(Icons.tune_rounded, color: theme.textSecondary, size: 19),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveView(StudioThemePreset theme) {
-    switch (_mode) {
-      case AnalyzerMode.rta:
-        final rtaWidget = RtaPlot(
-          theme: theme,
-          settings: engine.settings,
-          fastDb: engine.fastDb,
-          slowDb: engine.slowDb,
-          peakHoldDb: engine.peakHoldDb,
-          sampleRate: AudioEngine.sampleRate,
-          dominantPeak: engine.dominantPeak,
-          topPeaks: engine.topPeaks,
-          savedCurves: engine.savedCurves,
-          showCurves: _showLiveCurves,
-          cursorMode: _cursorMode,
-          diffCurveAId: engine.diffCurveAId,
-          diffCurveBId: engine.diffCurveBId,
-        );
-        if (!engine.settings.showSplitWaterfall) return rtaWidget;
-        return Column(
-          children: [
-            Expanded(flex: 58, child: rtaWidget),
-            Container(height: 1.5, color: theme.border),
-            Expanded(
-              flex: 42,
-              child: SpectrogramView(
-                theme: theme,
-                settings: engine.settings,
-                columns: engine.spectrogramColumns,
-                revision: engine.spectrogramRevision,
-                floorDb: engine.effectiveSpecFloorDb,
-                ceilDb: engine.effectiveSpecCeilDb,
-                timeElapsed: engine.specTimeElapsed,
-                cursorMode: _cursorMode,
-              ),
-            ),
-          ],
-        );
-
-      case AnalyzerMode.spectrogram:
-        return SpectrogramView(
-          theme: theme,
-          settings: engine.settings,
-          columns: engine.spectrogramColumns,
-          revision: engine.spectrogramRevision,
-          floorDb: engine.effectiveSpecFloorDb,
-          ceilDb: engine.effectiveSpecCeilDb,
-          timeElapsed: engine.specTimeElapsed,
-          cursorMode: _cursorMode,
-        );
-
-      case AnalyzerMode.scope:
-        return OscilloscopeView(
-          theme: theme,
-          waveform: engine.latestWaveform,
-          sampleRate: AudioEngine.sampleRate,
-          dominantFreqHz: engine.dominantPeak.frequency,
-          rmsDbfs: engine.instantRmsDb,
-          crestFactorDb: engine.crestFactorDb,
-        );
-
-      case AnalyzerMode.sweep:
-        final activeCurve = engine.activeImpulseCurve;
-        final health = activeCurve != null
-            ? DspEngine.analyzeRoomResponse(activeCurve)
-            : null;
-        return Column(
-          children: [
-            if (health != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: theme.surface,
-                  border: Border(bottom: BorderSide(color: theme.border)),
-                ),
-                child: Row(
-                  children: [
-                    _miniMetric(theme, 'FLATNESS', '±${health.flatnessDb.toStringAsFixed(1)} dB', theme.primary),
-                    _miniMetric(theme, 'LOW -3dB', '${health.lowExtHz.round()} Hz', theme.slowLine),
-                    _miniMetric(theme, 'ROOM MODE', '${health.worstModeHz.round()} Hz (+${health.worstModeDb.toStringAsFixed(1)}dB)', theme.secondary),
-                  ],
-                ),
-              ),
-            Expanded(
-              child: RtaPlot(
-                theme: theme,
-                settings: engine.settings,
-                fastDb: engine.fastDb,
-                slowDb: engine.slowDb,
-                peakHoldDb: engine.peakHoldDb,
-                sampleRate: AudioEngine.sampleRate,
-                dominantPeak: engine.dominantPeak,
-                topPeaks: engine.topPeaks,
-                savedCurves: engine.savedCurves,
-                showCurves: false,
-                sweepOnlyMode: true,
-                cursorMode: _cursorMode,
-                diffCurveAId: engine.diffCurveAId,
-                diffCurveBId: engine.diffCurveBId,
-              ),
-            ),
-          ],
-        );
-
-      case AnalyzerMode.impulse:
-        final irCurves = engine.savedCurves
-            .where((c) => c.impulseResponse != null)
-            .toList();
-        return Column(
-          children: [
-            if (irCurves.length > 1)
-              Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: theme.surface,
-                  border: Border(bottom: BorderSide(color: theme.border)),
-                ),
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: irCurves.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
-                  itemBuilder: (_, i) {
-                    final c = irCurves[i];
-                    final selected = engine.activeImpulseCurve?.id == c.id;
-                    return Center(
-                      child: InkWell(
-                        onTap: () => engine.selectImpulseCurve(c.id),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: selected ? c.color.withValues(alpha: 0.18) : theme.surfaceElevated,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: selected ? c.color : theme.border),
-                          ),
-                          child: Text(
-                            c.name,
-                            style: TextStyle(
-                              color: selected ? c.color : theme.textSecondary,
-                              fontSize: 10.5,
-                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            Expanded(
-              child: ImpulsePlot(
-                theme: theme,
-                settings: engine.settings,
-                curve: engine.activeImpulseCurve,
-                displayMode: _impulseMode,
-                cursorMode: _cursorMode,
-              ),
-            ),
-          ],
-        );
-
-      case AnalyzerMode.meter:
-        return MeterPanel(
-          theme: theme,
-          settings: engine.settings,
-          splFast: engine.splFast,
-          splSlow: engine.splSlow,
-          splPeak: engine.splPeak,
-          splPeakHold: engine.splPeakHold,
-          splLaeq: engine.splLaeq,
-          rmsDbfs: engine.instantRmsDb,
-          crestFactorDb: engine.crestFactorDb,
-          dominantPeak: engine.dominantPeak,
-          topPeaks: engine.topPeaks,
-          splHistory: engine.splHistory,
-          splMinSession: engine.splMinSession,
-          splMaxSession: engine.splMaxSession,
-          onResetPeak: () {
-            engine.resetPeakHold();
-            _showSnack('Peak hold reset');
-          },
-          onResetLaeq: () {
-            engine.resetLaeq();
-            _showSnack('LAeq average reset');
-          },
-          onMatchTone: _matchToneAndOpen,
-        );
-
-      case AnalyzerMode.lab:
-        return AcousticsLabPanel(
-          engine: engine,
-          logger: logger,
-          theme: theme,
-          isProUnlocked: billing.isPro || ads.isDayPassActive,
-          onRequestUnlock: _openAdUnlock,
-        );
-    }
-  }
-
-  Widget _miniMetric(StudioThemePreset theme, String label, String value, Color color) {
-    return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(color: theme.textMuted, fontSize: 8.8, fontWeight: FontWeight.w700, letterSpacing: 0.5),
-          ),
-          Text(
-            value,
-            overflow: TextOverflow.ellipsis,
-            style: AppThemes.monoStyle.copyWith(color: color, fontSize: 10.6, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSweepBar(StudioThemePreset theme) {
-    final running = engine.sweepRunning;
-    final channel = engine.settings.sweepChannel;
-    final dur = engine.settings.sweepDurationSec;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(top: BorderSide(color: theme.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (running)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: engine.sweepProgress,
-                  minHeight: 4,
-                  backgroundColor: theme.surfaceElevated,
-                  valueColor: AlwaysStoppedAnimation(theme.primary),
-                ),
-              ),
-            ),
-          Row(
-            children: [
-              for (final ch in OutputChannel.values) ...[
-                InkWell(
-                  onTap: running
-                      ? null
-                      : () => engine.updateSettings(engine.settings.copyWith(sweepChannel: ch)),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: channel == ch ? theme.primary.withValues(alpha: 0.16) : theme.surfaceElevated,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: channel == ch ? theme.primary : theme.border),
-                    ),
+                Flexible(
+                  flex: 3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Text(
-                      ch.label,
-                      style: AppThemes.monoStyle.copyWith(
-                        color: channel == ch ? theme.primary : theme.textSecondary,
-                        fontSize: 10.5,
+                      'ToneBench',
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 5),
-              ],
-              InkWell(
-                onTap: running
-                    ? null
-                    : () {
-                        final next = dur <= 1.0
-                            ? 2.0
-                            : (dur <= 2.0 ? 3.0 : (dur <= 3.0 ? 5.0 : (dur <= 5.0 ? 10.0 : 1.0)));
-                        engine.updateSettings(engine.settings.copyWith(sweepDurationSec: next));
-                      },
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: theme.surfaceElevated,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: theme.border),
-                  ),
-                  child: Text(
-                    '${dur.round()}s',
-                    style: AppThemes.monoStyle.copyWith(
-                      color: theme.textSecondary,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: running
-                    ? null
-                    : () async {
-                        final curve = await engine.runSineSweep();
-                        if (curve != null) {
-                          _showSnack('Captured "${curve.name}" • RT60 ${curve.metrics?.rt60Ms.round() ?? 0}ms');
-                          ReviewService.recordSuccessAction();
-                        }
-                      },
-                icon: Icon(running ? Icons.hourglass_top_rounded : Icons.sensors_rounded, size: 16),
-                label: Text(running ? 'Sweeping ${(engine.sweepProgress * 100).round()}%' : s.get('run_sweep')),
-                style: FilledButton.styleFrom(
-                  backgroundColor: theme.primary,
-                  foregroundColor: theme.isDark ? const Color(0xFF061014) : Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  visualDensity: VisualDensity.compact,
-                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuickToolbar(StudioThemePreset theme) {
-    final peakMode = engine.settings.peakHoldMode;
-    final visibleCount = engine.savedCurves.where((c) => c.visible).length;
-    final style = engine.settings.rtaDisplayStyle;
-
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(top: BorderSide(color: theme.border)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _toolBtn(
-              theme,
-              icon: engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              label: engine.isPaused ? s.get('live') : s.get('freeze'),
-              active: engine.isPaused,
-              activeColor: theme.warning,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                engine.togglePause();
-              },
-            ),
-            const SizedBox(width: 6),
-            _toolBtn(
-              theme,
-              icon: Icons.open_with_rounded,
-              label: s.get('cursor'),
-              active: _cursorMode,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _cursorMode = !_cursorMode);
-              },
-            ),
-            const SizedBox(width: 6),
-            if (_mode == AnalyzerMode.rta) ...[
-              _toolBtn(
-                theme,
-                icon: Icons.view_stream_rounded,
-                label: s.get('split'),
-                active: engine.settings.showSplitWaterfall,
-                onTap: () => engine.updateSettings(
-                  engine.settings.copyWith(showSplitWaterfall: !engine.settings.showSplitWaterfall),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _toolBtn(
-                theme,
-                icon: Icons.equalizer_rounded,
-                label: style.label,
-                active: style != RtaDisplayStyle.line,
-                onTap: () {
-                  final next = switch (style) {
-                    RtaDisplayStyle.line => RtaDisplayStyle.both,
-                    RtaDisplayStyle.both => RtaDisplayStyle.bars,
-                    RtaDisplayStyle.bars => RtaDisplayStyle.line,
-                  };
-                  engine.updateSettings(engine.settings.copyWith(rtaDisplayStyle: next));
-                },
-              ),
-              const SizedBox(width: 6),
-              _toolBtn(
-                theme,
-                icon: Icons.show_chart_rounded,
-                label: 'Peak: ${peakMode == PeakHoldMode.off ? 'Off' : (peakMode == PeakHoldMode.manual ? 'Hold' : 'Auto')}',
-                active: peakMode != PeakHoldMode.off,
-                activeColor: theme.peakLine,
-                onTap: () {
-                  final next = switch (peakMode) {
-                    PeakHoldMode.off => PeakHoldMode.manual,
-                    PeakHoldMode.manual => PeakHoldMode.autoDecay,
-                    PeakHoldMode.autoDecay => PeakHoldMode.off,
-                  };
-                  engine.updateSettings(engine.settings.copyWith(peakHoldMode: next));
-                },
-              ),
-              if (peakMode != PeakHoldMode.off) ...[
+                const SizedBox(width: 12),
+                Container(width: 7, height: 7, color: color),
                 const SizedBox(width: 6),
-                _toolBtn(
-                  theme,
-                  icon: Icons.refresh_rounded,
-                  label: s.get('reset'),
-                  onTap: () {
-                    engine.resetPeakHold();
-                    _showSnack('Peak hold curve reset');
-                  },
-                ),
-              ],
-              const SizedBox(width: 6),
-              _toolBtn(
-                theme,
-                icon: _showLiveCurves ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-                label: _showLiveCurves ? s.get('live') : 'Hidden',
-                active: !_showLiveCurves,
-                onTap: () => setState(() => _showLiveCurves = !_showLiveCurves),
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (_mode == AnalyzerMode.spectrogram) ...[
-              _toolBtn(
-                theme,
-                icon: Icons.grid_on_rounded,
-                label: engine.settings.spectrogramLinear ? 'Linear' : 'Log',
-                active: engine.settings.spectrogramLinear,
-                onTap: () => engine.updateSettings(
-                  engine.settings.copyWith(spectrogramLinear: !engine.settings.spectrogramLinear),
-                ),
-              ),
-              const SizedBox(width: 6),
-              _toolBtn(
-                theme,
-                icon: Icons.cleaning_services_rounded,
-                label: 'Clear',
-                onTap: engine.clearSpectrogram,
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (_mode == AnalyzerMode.impulse) ...[
-              _toolBtn(
-                theme,
-                icon: Icons.waves_rounded,
-                label: _impulseMode == ImpulseDisplayMode.etcDb ? 'ETC+EDC' : 'Linear',
-                active: true,
-                onTap: () => setState(
-                  () => _impulseMode = _impulseMode == ImpulseDisplayMode.etcDb
-                      ? ImpulseDisplayMode.linear
-                      : ImpulseDisplayMode.etcDb,
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            _toolBtn(
-              theme,
-              icon: Icons.layers_rounded,
-              label: visibleCount > 0 ? '${s.get('curves')} ($visibleCount)' : s.get('curves'),
-              active: visibleCount > 0,
-              onTap: _openCurves,
-            ),
-            const SizedBox(width: 6),
-            PopupMenuButton<String>(
-              tooltip: 'Export PNG / CSV / FRD',
-              onSelected: _handleExport,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'png', child: Text('Export Plot as PNG')),
-                PopupMenuItem(value: 'csv', child: Text('Export Spectrum as CSV')),
-                PopupMenuItem(value: 'frd', child: Text('Export Curve as FRD')),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: theme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: theme.border),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.ios_share_rounded, size: 14, color: theme.textSecondary),
-                    const SizedBox(width: 4),
-                    Text(
-                      s.get('export'),
-                      style: TextStyle(color: theme.textSecondary, fontSize: 11.2, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _toolBtn(
-    StudioThemePreset theme, {
-    required IconData icon,
-    required String label,
-    bool active = false,
-    Color? activeColor,
-    required VoidCallback onTap,
-  }) {
-    final color = active ? (activeColor ?? theme.primary) : theme.textSecondary;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
-        decoration: BoxDecoration(
-          color: active ? color.withValues(alpha: 0.14) : theme.surfaceElevated,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: active ? color.withValues(alpha: 0.7) : theme.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(color: color, fontSize: 11, fontWeight: active ? FontWeight.w700 : FontWeight.w600),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNav(StudioThemePreset theme) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 5, 4, 7),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border(top: BorderSide(color: theme.border)),
-      ),
-      child: Row(
-        children: [
-          for (final mode in AnalyzerMode.values)
-            Expanded(
-              child: InkWell(
-                onTap: () => _setMode(mode),
-                borderRadius: BorderRadius.circular(10),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 170),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _mode == mode ? theme.primary.withValues(alpha: 0.14) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(mode.icon, size: 18, color: _mode == mode ? theme.primary : theme.textMuted),
-                      const SizedBox(height: 1.5),
-                      Text(
-                        _modeLabel(mode),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _mode == mode ? theme.primary : theme.textMuted,
-                          fontSize: 9.0,
-                          fontWeight: _mode == mode ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.textSecondary, fontSize: 14),
                   ),
                 ),
+              ],
+            ),
+          ),
+          if (!billing.isPro)
+            TextButton(
+              onPressed: _openPro,
+              child: Text(
+                tr('Get Pro'),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
+          IconButton(
+            tooltip: tr('Settings'),
+            onPressed: _openSettings,
+            icon: Icon(Icons.settings_sharp, color: t.textSecondary, size: 23),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSideRail(StudioThemePreset theme) {
-    return NavigationRail(
-      backgroundColor: theme.surface,
-      selectedIndex: _mode.index,
-      onDestinationSelected: (i) => _setMode(AnalyzerMode.values[i]),
-      labelType: NavigationRailLabelType.all,
-      indicatorColor: theme.primary.withValues(alpha: 0.18),
-      selectedIconTheme: IconThemeData(color: theme.primary),
-      unselectedIconTheme: IconThemeData(color: theme.textMuted),
-      selectedLabelTextStyle: TextStyle(color: theme.primary, fontSize: 10, fontWeight: FontWeight.w700),
-      unselectedLabelTextStyle: TextStyle(color: theme.textMuted, fontSize: 10),
-      destinations: [
-        for (final m in AnalyzerMode.values)
-          NavigationRailDestination(
-            icon: Icon(m.icon),
-            label: Text(_modeLabel(m)),
+  Widget _body(StudioThemePreset t) => switch (_tab) {
+    HomeTab.sound => _soundTab(t),
+    HomeTab.room => RoomPanel(
+      engine: engine,
+      theme: t,
+      billing: billing,
+      onOpenMeasurements: _openMeasurements,
+      onUseMicrophone: _useMicrophone,
+      fullChart: _fullChart,
+      onFullChart: () => setState(() => _fullChart = true),
+    ),
+    HomeTab.meter => MeterPanel(
+      theme: t,
+      settings: settings,
+      splFast: engine.splFast,
+      splSlow: engine.splSlow,
+      splPeakHold: engine.splPeakHold,
+      splLeq: engine.splLaeq,
+      dominantPeak: engine.dominantPeak,
+      topPeaks: engine.topPeaks,
+      splHistory: engine.splHistory,
+      splMin: engine.splMinSession,
+      splMax: engine.splMaxSession,
+      onWeighting: (w) => engine.updateSettings(settings.copyWith(weighting: w)),
+      onReset: () {
+        engine.resetPeakHold();
+        engine.resetLaeq();
+      },
+      onMatchTone: (hz) {
+        engine.setGeneratorConfig(source: GeneratorSourceType.sineTone, frequencyHz: hz);
+        _setTab(HomeTab.generator);
+      },
+      onCalibrate: () => openPage(context, SplCalibrationPage(engine: engine, theme: t)),
+    ),
+    HomeTab.generator => GeneratorPanel(engine: engine, theme: t),
+    HomeTab.tools => ToolsPanel(
+      engine: engine,
+      logger: widget.sessionLogger,
+      theme: t,
+      billing: billing,
+    ),
+  };
+
+  Widget _soundTab(StudioThemePreset t) => Column(
+    children: [
+      if (!_fullChart)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          child: ChoiceRow<SoundView>(
+            theme: t,
+            values: SoundView.values,
+            selected: _view,
+            label: (v) => tr(v.label),
+            fill: true,
+            onChanged: (v) => setState(() => _view = v),
           ),
+        ),
+      Expanded(
+        child: RepaintBoundary(
+          key: _exportKey,
+          child: Semantics(
+            label: _plotSummary(),
+            child: Appear(
+              key: ValueKey(_view),
+              rise: 0,
+              child: switch (_view) {
+                SoundView.spectrum => _spectrum(t),
+                SoundView.waterfall => _waterfall(t),
+                SoundView.scope => OscilloscopeView(
+                  theme: t,
+                  waveform: engine.latestWaveform,
+                  sampleRate: AudioEngine.sampleRate,
+                  dominantFreqHz: engine.dominantPeak.frequency,
+                  rmsDbfs: engine.instantRmsDb,
+                  crestFactorDb: engine.crestFactorDb,
+                ),
+              },
+            ),
+          ),
+        ),
+      ),
+      if (!_fullChart) _toolbar(t),
+    ],
+  );
+
+  /// The chart in one sentence, for screen readers.
+  String _plotSummary() {
+    final p = engine.dominantPeak;
+    if (p.frequency < 20) return tr('Live sound chart');
+    return tr('Live sound chart. Strongest tone {hz}, note {note}.', {
+      'hz': p.formattedFreq,
+      'note': p.noteLabel,
+    });
+  }
+
+  Widget _spectrum(StudioThemePreset t) {
+    final plot = RtaPlot(
+      theme: t,
+      settings: settings,
+      fastDb: engine.fastDb,
+      slowDb: engine.slowDb,
+      peakHoldDb: engine.peakHoldDb,
+      sampleRate: AudioEngine.sampleRate,
+      dominantPeak: engine.dominantPeak,
+      topPeaks: engine.topPeaks,
+      savedCurves: engine.savedCurves,
+      showCurves: true,
+      cursorMode: _cursorMode,
+      diffCurveAId: engine.diffCurveAId,
+      diffCurveBId: engine.diffCurveBId,
+      onLegendMoved: (at) =>
+          engine.updateSettings(settings.copyWith(legendX: at.dx, legendY: at.dy)),
+    );
+    if (!settings.showSplitWaterfall || MediaQuery.sizeOf(context).height < 480) return plot;
+    return Column(
+      children: [
+        Expanded(flex: 58, child: plot),
+        Container(height: 1, color: t.border),
+        Expanded(flex: 42, child: _waterfall(t)),
       ],
     );
   }
+
+  Widget _waterfall(StudioThemePreset t) => SpectrogramView(
+    theme: t,
+    settings: settings,
+    columns: engine.spectrogramColumns,
+    revision: engine.spectrogramRevision,
+    floorDb: engine.effectiveSpecFloorDb,
+    ceilDb: engine.effectiveSpecCeilDb,
+    timeElapsed: engine.specTimeElapsed,
+    cursorMode: _cursorMode,
+  );
+
+  Widget _toolbar(StudioThemePreset t) {
+    final s = settings;
+    final spectrum = _view == SoundView.spectrum;
+    final buttons = <Widget>[
+      AppChip(
+        theme: t,
+        icon: Icons.fullscreen_sharp,
+        label: tr('Full screen'),
+        onTap: () => setState(() => _fullChart = true),
+      ),
+      if (_view != SoundView.scope)
+        AppChip(
+          theme: t,
+          icon: Icons.touch_app_sharp,
+          label: tr('Read values'),
+          selected: _cursorMode,
+          onTap: () => setState(() => _cursorMode = !_cursorMode),
+        ),
+      if (spectrum) ...[
+        if (MediaQuery.sizeOf(context).height >= 480)
+          AppChip(
+            theme: t,
+            icon: Icons.view_agenda_outlined,
+            label: tr('Waterfall below'),
+            selected: s.showSplitWaterfall,
+            onTap: () =>
+                engine.updateSettings(s.copyWith(showSplitWaterfall: !s.showSplitWaterfall)),
+          ),
+        _menuChip<RtaDisplayStyle>(
+          t,
+          icon: Icons.bar_chart_sharp,
+          title: tr('Style'),
+          values: RtaDisplayStyle.values,
+          selected: s.rtaDisplayStyle,
+          label: styleLabel,
+          onSelected: (v) => engine.updateSettings(s.copyWith(rtaDisplayStyle: v)),
+        ),
+        _menuChip<PeakHoldMode>(
+          t,
+          icon: Icons.vertical_align_top_sharp,
+          title: tr('Peaks'),
+          values: PeakHoldMode.values,
+          selected: s.peakHoldMode,
+          label: peakModeLabel,
+          onSelected: (v) => engine.updateSettings(s.copyWith(peakHoldMode: v)),
+        ),
+        if (s.peakHoldMode != PeakHoldMode.off)
+          AppChip(
+            theme: t,
+            icon: Icons.refresh_sharp,
+            label: tr('Reset peaks'),
+            onTap: engine.resetPeakHold,
+          ),
+      ],
+      if (_view == SoundView.waterfall) ...[
+        AppChip(
+          theme: t,
+          icon: Icons.straighten_sharp,
+          label: tr('Even Hz spacing'),
+          selected: s.spectrogramLinear,
+          onTap: () => engine.updateSettings(s.copyWith(spectrogramLinear: !s.spectrogramLinear)),
+        ),
+        AppChip(
+          theme: t,
+          icon: Icons.clear_all_sharp,
+          label: tr('Clear'),
+          onTap: engine.clearSpectrogram,
+        ),
+      ],
+      if (!engine.isReplaying)
+        AppChip(
+          theme: t,
+          icon: engine.isRecordingClip
+              ? Icons.stop_sharp
+              : (billing.isPro ? Icons.fiber_manual_record_sharp : Icons.lock_outline_sharp),
+          label: engine.isRecordingClip ? tr('Stop recording') : tr('Record'),
+          selected: engine.isRecordingClip,
+          color: t.danger,
+          onTap: _toggleRecording,
+        ),
+      AppChip(
+        theme: t,
+        icon: Icons.layers_sharp,
+        label: tr('Measurements'),
+        onTap: _openMeasurements,
+      ),
+      PopupMenuButton<String>(
+        tooltip: tr('Share'),
+        onSelected: _export,
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'png', child: Text(tr('Picture (PNG)'))),
+          if (_view != SoundView.scope)
+            PopupMenuItem(value: 'csv', child: Text(tr('Spectrum values (CSV)'))),
+        ],
+        child: IgnorePointer(
+          child: AppChip(theme: t, icon: Icons.ios_share_sharp, label: tr('Share'), onTap: () {}),
+        ),
+      ),
+    ];
+
+    return Container(
+      color: t.surface,
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          const SizedBox(width: 6),
+          IconButton.filled(
+            tooltip: engine.isPaused ? tr('Resume') : tr('Pause'),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              engine.togglePause();
+            },
+            style: IconButton.styleFrom(
+              backgroundColor: engine.isPaused ? t.primary : t.surfaceElevated,
+              foregroundColor: engine.isPaused ? onAccent(t) : t.textPrimary,
+            ),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+              child: Icon(
+                engine.isPaused ? Icons.play_arrow_sharp : Icons.pause_sharp,
+                key: ValueKey(engine.isPaused),
+                size: 22,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
+                  for (final b in buttons)
+                    Padding(padding: const EdgeInsets.only(right: 6), child: b),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _menuChip<T>(
+    StudioThemePreset t, {
+    required IconData icon,
+    required String title,
+    required List<T> values,
+    required T selected,
+    required String Function(T) label,
+    required ValueChanged<T> onSelected,
+  }) => PopupMenuButton<T>(
+    tooltip: title,
+    initialValue: selected,
+    onSelected: onSelected,
+    itemBuilder: (_) => [for (final v in values) PopupMenuItem(value: v, child: Text(label(v)))],
+    child: IgnorePointer(
+      child: AppChip(theme: t, icon: icon, label: '$title: ${label(selected)}', onTap: () {}),
+    ),
+  );
+
+  Widget _bottomNav(StudioThemePreset t) => NavigationBarTheme(
+    data: NavigationBarThemeData(
+      backgroundColor: t.surface,
+      indicatorColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? t.primary : t.textSecondary,
+          fontSize: 12,
+          overflow: TextOverflow.ellipsis,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 23,
+          color: states.contains(WidgetState.selected) ? t.primary : t.textSecondary,
+        ),
+      ),
+    ),
+    child: NavigationBar(
+      height: 62,
+      selectedIndex: _tab.index,
+      onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
+      destinations: [
+        for (final tab in HomeTab.values)
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: tab == HomeTab.generator && engine.generatorPlaying,
+              backgroundColor: t.secondary,
+              child: Icon(tab.icon),
+            ),
+            label: tr(tab.label),
+          ),
+      ],
+    ),
+  );
+
+  Widget _rail(StudioThemePreset t) => NavigationRail(
+    backgroundColor: t.surface,
+    selectedIndex: _tab.index,
+    onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
+    labelType: NavigationRailLabelType.all,
+    scrollable: true,
+    indicatorColor: Colors.transparent,
+    selectedIconTheme: IconThemeData(color: t.primary),
+    unselectedIconTheme: IconThemeData(color: t.textSecondary),
+    selectedLabelTextStyle: TextStyle(color: t.primary, fontSize: 12, fontWeight: FontWeight.w700),
+    unselectedLabelTextStyle: TextStyle(color: t.textSecondary, fontSize: 12),
+    destinations: [
+      for (final tab in HomeTab.values)
+        NavigationRailDestination(icon: Icon(tab.icon), label: Text(tr(tab.label))),
+    ],
+  );
 }
+
+String styleLabel(RtaDisplayStyle v) => switch (v) {
+  RtaDisplayStyle.line => tr('Line'),
+  RtaDisplayStyle.bars => tr('Bars'),
+  RtaDisplayStyle.both => tr('Both'),
+};
+
+String peakModeLabel(PeakHoldMode v) => switch (v) {
+  PeakHoldMode.off => tr('Off'),
+  PeakHoldMode.manual => tr('Hold'),
+  PeakHoldMode.autoDecay => tr('Fade'),
+};

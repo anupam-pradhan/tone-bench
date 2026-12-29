@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spectral_scan_pro/dsp/demo_signal_source.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/dsp/fft.dart';
-import 'package:spectral_scan_pro/dsp/signal_generator.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
+import 'package:tonebench/dsp/demo_signal_source.dart';
+import 'package:tonebench/dsp/dsp_engine.dart';
+import 'package:tonebench/dsp/fft.dart';
+import 'package:tonebench/dsp/signal_generator.dart';
+import 'package:tonebench/models/analyzer_models.dart';
 
 void main() {
   group('FastFFT & DspEngine', () {

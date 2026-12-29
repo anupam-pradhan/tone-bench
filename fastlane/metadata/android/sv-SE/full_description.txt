@@ -1,1 +1,21 @@
-SpectralScan Pro förvandlar Android till ett komplett akustiklabb: realtids-FFT RTA, delat vattenfall, oscilloskop, sinussvep med RT60/EDC, rumsmoder, THD/SINAD, dBA/LAeq-loggning och PNG/CSV/FRD-export. Titta på 3 videor för reklamfri Pro hela dagen!
+ToneBench gör din telefon till verktyg för att mäta ljud. Inga annonser, ingen spårning, och ljudet stannar i telefonen.
+
+SE LJUD I REALTID
+• Spektrum med medelvärde och toppar
+• Vattenfall och vågform
+• Diagram i helskärm, stående eller liggande
+
+MÄT RUM OCH HÖGTALARE
+• Svep med kvalitetskontroll
+• Efterklangstid, totalt och per tonhöjd
+
+LÄS AV, STÄM OCH TESTA
+• Ljudstyrka med A, C och Z, stämapparat
+• Testtoner, brus och polaritetskontroll
+• Rumsresonanser, distorsion, 31 band, bullerlogg och varvtal
+
+PRO, EN BETALNING
+• Svep i medelvärde, projekt, före och efter, PDF-rapport
+• Automatisk EQ, egen målkurva, inspelning och uppspelning, ljudfiler
+
+En telefon är ingen certifierad ljudnivåmätare. Justera mot en riktig mätare för säkrare värden.

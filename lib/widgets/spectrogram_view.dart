@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/dsp/dsp_engine.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/theme/app_themes.dart';
 
 class SpectrogramView extends StatefulWidget {
   const SpectrogramView({
@@ -46,20 +48,25 @@ class _SpectrogramViewState extends State<SpectrogramView> {
   double _startZoomX = 1.0;
   double _startZoomY = 1.0;
 
+  /// The red theme always gets a red waterfall, whatever colours are chosen.
+  SpectrogramColormap get _colormap => widget.theme.id == 'night'
+      ? SpectrogramColormap.red
+      : SpectrogramColormap.byId(widget.settings.colormapId);
+
   @override
   void initState() {
     super.initState();
-    _lastColormapId = widget.settings.colormapId;
-    _lut = SpectrogramColormap.byId(_lastColormapId).buildRgbaLut();
+    _lastColormapId = _colormap.id;
+    _lut = _colormap.buildRgbaLut();
     _scheduleDecode();
   }
 
   @override
   void didUpdateWidget(covariant SpectrogramView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.settings.colormapId != _lastColormapId) {
-      _lastColormapId = widget.settings.colormapId;
-      _lut = SpectrogramColormap.byId(_lastColormapId).buildRgbaLut();
+    if (_colormap.id != _lastColormapId) {
+      _lastColormapId = _colormap.id;
+      _lut = _colormap.buildRgbaLut();
       _lastDecodedRevision = -1;
     }
     if (widget.revision != _lastDecodedRevision) {
@@ -131,7 +138,7 @@ class _SpectrogramViewState extends State<SpectrogramView> {
 
   @override
   Widget build(BuildContext context) {
-    final colormap = SpectrogramColormap.byId(widget.settings.colormapId);
+    final colormap = _colormap;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -208,29 +215,6 @@ class _SpectrogramViewState extends State<SpectrogramView> {
                     style: TextStyle(color: widget.theme.textMuted, fontSize: 13),
                   ),
                 ),
-              // Linear/Log quick badge
-              Positioned(
-                top: 16,
-                left: leftPad + 8,
-                child: IgnorePointer(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: widget.theme.surface.withValues(alpha: 0.78),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: widget.theme.border),
-                    ),
-                    child: Text(
-                      '${widget.settings.spectrogramLinear ? 'LINEAR' : 'LOG'}  •  ${colormap.name.toUpperCase()}',
-                      style: AppThemes.monoStyle.copyWith(
-                        color: widget.theme.textSecondary,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -277,7 +261,10 @@ class _SpectrogramPainter extends CustomPainter {
     }
     final logMin = DspEngine.log10(20.0);
     final logMax = DspEngine.log10(20000.0);
-    final norm = ((DspEngine.log10(f.clamp(20.0, 20000.0)) - logMin) / (logMax - logMin)).clamp(0.0, 1.0);
+    final norm = ((DspEngine.log10(f.clamp(20.0, 20000.0)) - logMin) / (logMax - logMin)).clamp(
+      0.0,
+      1.0,
+    );
     return plot.bottom - norm * plot.height;
   }
 
@@ -291,22 +278,12 @@ class _SpectrogramPainter extends CustomPainter {
       canvas.clipRect(plot);
       final srcW = image!.width / zoomX;
       final srcH = image!.height / zoomY;
-      final src = Rect.fromLTWH(
-        image!.width - srcW,
-        image!.height - srcH,
-        srcW,
-        srcH,
-      );
+      final src = Rect.fromLTWH(image!.width - srcW, image!.height - srcH, srcW, srcH);
       // Right-align newest columns when buffer is filling up
       final fillRatio = (colCount / 180.0).clamp(0.0, 1.0);
       final dstLeft = plot.right - plot.width * math.max(fillRatio, zoomX > 1 ? 1.0 : fillRatio);
       final dst = Rect.fromLTRB(dstLeft, plot.top, plot.right, plot.bottom);
-      canvas.drawImageRect(
-        image!,
-        src,
-        dst,
-        Paint()..filterQuality = FilterQuality.low,
-      );
+      canvas.drawImageRect(image!, src, dst, Paint()..filterQuality = FilterQuality.low);
       canvas.restore();
     }
 
@@ -316,7 +293,7 @@ class _SpectrogramPainter extends CustomPainter {
       ..strokeWidth = 0.6;
     final labelStyle = AppThemes.monoStyle.copyWith(
       color: theme.textMuted,
-      fontSize: 9.5 * settings.labelScale.clamp(0.85, 1.3),
+      fontSize: 11.5 * settings.labelScale.clamp(0.85, 1.3),
       fontWeight: FontWeight.w500,
     );
 
@@ -324,6 +301,7 @@ class _SpectrogramPainter extends CustomPainter {
         ? [2000, 4000, 6000, 8000, 10000, 12000, 14000, 16000, 18000]
         : [30, 60, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
+    double labelTop = double.infinity;
     for (final fi in freqs) {
       final y = _freqToY(fi.toDouble());
       if (y < plot.top + 4 || y > plot.bottom - 4) continue;
@@ -333,6 +311,8 @@ class _SpectrogramPainter extends CustomPainter {
         text: TextSpan(text: text, style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
+      if (labelTop - y < tp.height) continue;
+      labelTop = y;
       tp.paint(canvas, Offset(plot.left - tp.width - 5, y - tp.height / 2));
     }
 
@@ -342,7 +322,7 @@ class _SpectrogramPainter extends CustomPainter {
       final frac = i / 3.0;
       final x = plot.left + frac * plot.width;
       final secAgo = totalSec * (1.0 - frac);
-      final text = i == 3 ? 'Now' : '-${secAgo.toStringAsFixed(0)}s';
+      final text = i == 3 ? tr('Now') : '-${secAgo.toStringAsFixed(0)}s';
       final tp = TextPainter(
         text: TextSpan(text: text, style: labelStyle),
         textDirection: TextDirection.ltr,
@@ -388,7 +368,7 @@ class _SpectrogramPainter extends CustomPainter {
           text: '$fLabel  •  -${secAgo.toStringAsFixed(1)}s  •  ${db.toStringAsFixed(1)} dB',
           style: AppThemes.monoStyle.copyWith(
             color: theme.textPrimary,
-            fontSize: 10.2,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -401,7 +381,7 @@ class _SpectrogramPainter extends CustomPainter {
       if (bx + bw > plot.right - 4) bx = cx - bw - 8;
       final rr = RRect.fromRectAndRadius(
         Rect.fromLTWH(bx, plot.top + 8, bw, bh),
-        const Radius.circular(8),
+        const Radius.circular(2),
       );
       canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.94));
       canvas.drawRRect(
