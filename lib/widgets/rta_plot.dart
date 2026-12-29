@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:spectral_scan_pro/dsp/acoustics_lab.dart';
-import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
-import 'package:spectral_scan_pro/models/analyzer_models.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/dsp/acoustics_lab.dart';
+import 'package:tonebench/dsp/dsp_engine.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/theme/app_themes.dart';
 
 class RtaPlot extends StatefulWidget {
   const RtaPlot({
@@ -23,6 +26,8 @@ class RtaPlot extends StatefulWidget {
     this.sweepOnlyMode = false,
     this.diffCurveAId,
     this.diffCurveBId,
+    this.unreliableCurve,
+    this.onLegendMoved,
   });
 
   final StudioThemePreset theme;
@@ -39,6 +44,12 @@ class RtaPlot extends StatefulWidget {
   final bool sweepOnlyMode;
   final String? diffCurveAId;
   final String? diffCurveBId;
+
+  /// Shades where this sweep is uncertain.
+  final MeasurementCurve? unreliableCurve;
+
+  /// Called with the new place of the labels, from 0 to 1 in each direction.
+  final ValueChanged<Offset>? onLegendMoved;
 
   @override
   State<RtaPlot> createState() => _RtaPlotState();
@@ -61,6 +72,11 @@ class _RtaPlotState extends State<RtaPlot> {
 
   // Cursor inspection position (normalized 0..1 inside plot rect)
   Offset? _cursorNorm;
+
+  // The labels follow the finger here, and are saved when it lifts.
+  final GlobalKey _legendKey = GlobalKey();
+  Offset? _legendDrag;
+  Size _legendRoom = const Size(1, 1);
 
   @override
   void didUpdateWidget(covariant RtaPlot oldWidget) {
@@ -122,12 +138,8 @@ class _RtaPlotState extends State<RtaPlot> {
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onDoubleTap: _resetZoom,
-          onTapDown: widget.cursorMode
-              ? (d) => _updateCursor(d.localPosition, size)
-              : null,
-          onPanUpdate: widget.cursorMode
-              ? (d) => _updateCursor(d.localPosition, size)
-              : null,
+          onTapDown: widget.cursorMode ? (d) => _updateCursor(d.localPosition, size) : null,
+          onPanUpdate: widget.cursorMode ? (d) => _updateCursor(d.localPosition, size) : null,
           onScaleStart: widget.cursorMode
               ? null
               : (d) {
@@ -142,8 +154,7 @@ class _RtaPlotState extends State<RtaPlot> {
               : (d) {
                   if (_startFocal == null) return;
                   final plot = _plotRect(size);
-                  final isLog = widget.settings.frequencyScale ==
-                      FrequencyScale.logarithmic;
+                  final isLog = widget.settings.frequencyScale == FrequencyScale.logarithmic;
 
                   final startFMin = isLog ? DspEngine.log10(_startMinFreq) : _startMinFreq;
                   final startFMax = isLog ? DspEngine.log10(_startMaxFreq) : _startMaxFreq;
@@ -153,14 +164,12 @@ class _RtaPlotState extends State<RtaPlot> {
                   final sx = d.scale == 1.0 ? 1.0 : d.horizontalScale.clamp(0.4, 3.0);
                   final sy = d.scale == 1.0 ? 1.0 : d.verticalScale.clamp(0.4, 3.0);
 
-                  final newFSpan = (fSpan / sx).clamp(
-                    isLog ? 0.25 : 200.0,
-                    isLog ? 3.05 : 20000.0,
-                  );
+                  final newFSpan = (fSpan / sx).clamp(isLog ? 0.25 : 200.0, isLog ? 3.05 : 20000.0);
                   final newDbSpan = (dbSpan / sy).clamp(18.0, 160.0);
 
                   final anchorX = ((_startFocal!.dx - plot.left) / plot.width).clamp(0.0, 1.0);
-                  final anchorY = 1.0 - ((_startFocal!.dy - plot.top) / plot.height).clamp(0.0, 1.0);
+                  final anchorY =
+                      1.0 - ((_startFocal!.dy - plot.top) / plot.height).clamp(0.0, 1.0);
 
                   final panFracX = (d.localFocalPoint.dx - _startFocal!.dx) / plot.width;
                   final panFracY = (d.localFocalPoint.dy - _startFocal!.dy) / plot.height;
@@ -223,6 +232,7 @@ class _RtaPlotState extends State<RtaPlot> {
                   cursorNorm: widget.cursorMode ? _cursorNorm : null,
                   diffCurveAId: widget.diffCurveAId,
                   diffCurveBId: widget.diffCurveBId,
+                  unreliableCurve: widget.unreliableCurve,
                 ),
               ),
               if (_hasCustomZoom)
@@ -236,10 +246,7 @@ class _RtaPlotState extends State<RtaPlot> {
                       onTap: _resetZoom,
                       borderRadius: BorderRadius.circular(18),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: widget.theme.border),
@@ -247,17 +254,13 @@ class _RtaPlotState extends State<RtaPlot> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.zoom_out_map_rounded,
-                              size: 13,
-                              color: widget.theme.primary,
-                            ),
+                            Icon(Icons.zoom_out_map_rounded, size: 13, color: widget.theme.primary),
                             const SizedBox(width: 4),
                             Text(
-                              'Reset Zoom',
+                              tr('Reset zoom'),
                               style: TextStyle(
                                 color: widget.theme.textPrimary,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -267,32 +270,7 @@ class _RtaPlotState extends State<RtaPlot> {
                     ),
                   ),
                 ),
-              if (widget.settings.legendPosition != LegendPosition.hidden)
-                _buildLegend(minDb, maxDb),
-              // Compact FFT engine resolution pill
-              if (!widget.sweepOnlyMode)
-                Positioned(
-                  top: 14,
-                  left: 44.0 * widget.settings.labelScale.clamp(0.85, 1.3),
-                  child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: widget.theme.surface.withValues(alpha: 0.72),
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: widget.theme.border.withValues(alpha: 0.7)),
-                      ),
-                      child: Text(
-                        '${widget.settings.fftSize}pt · ${widget.settings.windowType.label} · ${(widget.sampleRate / widget.settings.fftSize).toStringAsFixed(1)}Hz',
-                        style: AppThemes.monoStyle.copyWith(
-                          color: widget.theme.textMuted,
-                          fontSize: 9.0,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              if (widget.settings.legendPosition != LegendPosition.hidden) _buildLegend(size),
             ],
           ),
         );
@@ -300,29 +278,33 @@ class _RtaPlotState extends State<RtaPlot> {
     );
   }
 
-  Widget _buildLegend(double minDb, double maxDb) {
+  Widget _buildLegend(Size area) {
     final items = <(String, Color)>[];
     if (!widget.sweepOnlyMode && widget.showCurves) {
       if (widget.settings.showFastLine) {
-        items.add(('Fast', widget.theme.fastLine));
+        items.add((tr('Now'), widget.theme.fastLine));
       }
       if (widget.settings.showSlowLine) {
-        items.add(('Avg', widget.theme.slowLine));
+        items.add((tr('Average'), widget.theme.slowLine));
       }
       if (widget.settings.peakHoldMode != PeakHoldMode.off) {
-        items.add(('Peak Hold', widget.theme.peakLine));
+        items.add((tr('Peaks'), widget.theme.peakLine));
       }
     }
     if (widget.settings.targetCurve != TargetCurveType.none) {
-      items.add((widget.settings.targetCurve.label, widget.theme.textMuted));
+      items.add((tr('Target'), widget.theme.textMuted));
     }
     for (final c in widget.savedCurves) {
+      if (widget.sweepOnlyMode && !c.isResponse) continue;
       if (c.visible && items.length < 7) {
         items.add((c.name, c.color));
       }
     }
     if (widget.diffCurveAId != null && widget.diffCurveBId != null) {
-      items.add(('A − B Diff', const Color(0xFFF43F5E)));
+      items.add((tr('Difference'), const Color(0xFFF43F5E)));
+    }
+    if (widget.unreliableCurve != null && _hasShading(widget.unreliableCurve!)) {
+      items.add((tr('Uncertain'), widget.theme.warning));
     }
     if (items.isEmpty) return const SizedBox.shrink();
 
@@ -330,55 +312,138 @@ class _RtaPlotState extends State<RtaPlot> {
     final top = pos == LegendPosition.topLeft || pos == LegendPosition.topRight;
     final left = pos == LegendPosition.topLeft || pos == LegendPosition.bottomLeft;
 
-    return Positioned(
-      top: top ? 16 : null,
-      bottom: top ? null : 32,
-      left: left ? 48 : null,
-      right: left ? null : 16,
-      child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            color: widget.theme.surface.withValues(alpha: 0.78),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: widget.theme.border.withValues(alpha: 0.8)),
+    final saved = widget.settings.legendX == null || widget.settings.legendY == null
+        ? null
+        : Offset(widget.settings.legendX!, widget.settings.legendY!);
+    final spot = _legendDrag ?? saved;
+    final corner = Offset(left ? 0 : 1, top ? 0 : 1);
+
+    return CustomSingleChildLayout(
+      delegate: _LegendLayout(spot, corner),
+      child: RawGestureDetector(
+        key: _legendKey,
+        gestures: {
+          _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(
+            _EagerPan.new,
+            (pan) => pan
+              ..onStart = (_) {
+                final legend = _legendKey.currentContext!.findRenderObject()! as RenderBox;
+                final plot = context.findRenderObject()! as RenderBox;
+                final at = plot.globalToLocal(legend.localToGlobal(Offset.zero));
+                _legendRoom = Size(
+                  math.max(1, plot.size.width - legend.size.width),
+                  math.max(1, plot.size.height - legend.size.height),
+                );
+                setState(
+                  () => _legendDrag = Offset(at.dx / _legendRoom.width, at.dy / _legendRoom.height),
+                );
+              }
+              ..onUpdate = (d) {
+                setState(() {
+                  _legendDrag = Offset(
+                    (_legendDrag!.dx + d.delta.dx / _legendRoom.width).clamp(0.0, 1.0),
+                    (_legendDrag!.dy + d.delta.dy / _legendRoom.height).clamp(0.0, 1.0),
+                  );
+                });
+              }
+              ..onEnd = (_) {
+                widget.onLegendMoved?.call(_legendDrag!);
+                _legendDrag = null;
+              },
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (label, color) in items)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 1.5),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 2.5,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+        },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: math.max(20, area.height * 0.7)),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: widget.theme.surface.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: widget.theme.border.withValues(alpha: 0.8)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (label, color) in items)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1.5),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 2.5,
+                            decoration: BoxDecoration(
+                              color: color,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: area.width * 0.42),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: widget.theme.textSecondary,
+                                fontSize: 11.8 * widget.settings.labelScale.clamp(0.85, 1.25),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: widget.theme.textSecondary,
-                          fontSize: 9.8 * widget.settings.labelScale.clamp(0.85, 1.25),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Takes the touch at once, so dragging the labels never scrolls the page.
+class _EagerPan extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
+
+/// Puts the labels at [spot], as a fraction of the free space, or in a corner
+/// clear of the axis numbers.
+class _LegendLayout extends SingleChildLayoutDelegate {
+  _LegendLayout(this.spot, this.corner);
+  final Offset? spot;
+  final Offset corner;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final free = Offset(size.width - child.width, size.height - child.height);
+    final at = spot;
+    if (at != null) return Offset(at.dx * free.dx, at.dy * free.dy);
+    return Offset(corner.dx == 0 ? 48 : free.dx - 16, corner.dy == 0 ? 16 : free.dy - 32);
+  }
+
+  @override
+  bool shouldRelayout(_LegendLayout old) => old.spot != spot || old.corner != corner;
+}
+
+bool _hasShading(MeasurementCurve c) {
+  for (int i = 0; i < c.frequencies.length; i++) {
+    if (!c.isReliableAt(i)) return true;
+  }
+  return false;
 }
 
 class _RtaPainter extends CustomPainter {
@@ -401,6 +466,7 @@ class _RtaPainter extends CustomPainter {
     required this.cursorNorm,
     required this.diffCurveAId,
     required this.diffCurveBId,
+    required this.unreliableCurve,
   });
 
   final StudioThemePreset theme;
@@ -421,6 +487,7 @@ class _RtaPainter extends CustomPainter {
   final Offset? cursorNorm;
   final String? diffCurveAId;
   final String? diffCurveBId;
+  final MeasurementCurve? unreliableCurve;
 
   bool get _isLog => settings.frequencyScale == FrequencyScale.logarithmic;
 
@@ -428,7 +495,8 @@ class _RtaPainter extends CustomPainter {
     if (_isLog) {
       final minL = DspEngine.log10(viewMinFreq);
       final maxL = DspEngine.log10(viewMaxFreq);
-      return plot.left + ((DspEngine.log10(freq.clamp(1, 30000)) - minL) / (maxL - minL)) * plot.width;
+      return plot.left +
+          ((DspEngine.log10(freq.clamp(1, 30000)) - minL) / (maxL - minL)) * plot.width;
     }
     return plot.left + ((freq - viewMinFreq) / (viewMaxFreq - viewMinFreq)) * plot.width;
   }
@@ -492,7 +560,7 @@ class _RtaPainter extends CustomPainter {
         ..strokeWidth = 1.0;
       final mStyle = AppThemes.monoStyle.copyWith(
         color: theme.danger.withValues(alpha: 0.85),
-        fontSize: 8.2,
+        fontSize: 11,
         fontWeight: FontWeight.w700,
       );
       for (final m in modes) {
@@ -507,6 +575,8 @@ class _RtaPainter extends CustomPainter {
       }
     }
 
+    if (unreliableCurve != null) _shadeUnreliable(canvas, plot, unreliableCurve!);
+
     // Target curve overlay
     if (settings.targetCurve != TargetCurveType.none) {
       _drawTargetCurve(canvas, plot);
@@ -515,6 +585,8 @@ class _RtaPainter extends CustomPainter {
     // Saved measurement overlays
     for (final curve in savedCurves) {
       if (!curve.visible) continue;
+      // Snapshots hold absolute levels, so they do not fit the sweep scale.
+      if (sweepOnlyMode && !curve.isResponse) continue;
       _drawSavedCurve(canvas, plot, curve);
     }
 
@@ -629,7 +701,7 @@ class _RtaPainter extends CustomPainter {
       ..color = theme.gridMinor
       ..strokeWidth = 0.55;
 
-    final labelFontSize = 9.5 * settings.labelScale.clamp(0.85, 1.3);
+    final labelFontSize = 11.0 * settings.labelScale.clamp(0.85, 1.3);
     final labelStyle = AppThemes.monoStyle.copyWith(
       color: theme.textMuted,
       fontSize: labelFontSize,
@@ -638,21 +710,18 @@ class _RtaPainter extends CustomPainter {
 
     // Horizontal dB lines
     final dbRange = viewMaxDb - viewMinDb;
-    final dbStep = dbRange > 90
-        ? 20.0
-        : (dbRange > 45 ? 10.0 : (dbRange > 22 ? 5.0 : 3.0));
+    final dbStep = dbRange > 90 ? 20.0 : (dbRange > 45 ? 10.0 : (dbRange > 22 ? 5.0 : 3.0));
     final firstDb = (viewMinDb / dbStep).ceil() * dbStep;
 
     if (settings.showSubgrid) {
       final subStep = dbStep / 2.0;
-      for (double db = (viewMinDb / subStep).ceil() * subStep;
-          db <= viewMaxDb;
-          db += subStep) {
+      for (double db = (viewMinDb / subStep).ceil() * subStep; db <= viewMaxDb; db += subStep) {
         final y = _dbToY(db, plot);
         canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), minorPaint);
       }
     }
 
+    double labelTop = double.infinity;
     for (double db = firstDb; db <= viewMaxDb + 0.01; db += dbStep) {
       final y = _dbToY(db, plot);
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), majorPaint);
@@ -660,14 +729,14 @@ class _RtaPainter extends CustomPainter {
         text: TextSpan(text: '${db.round()}', style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
+      if (labelTop - y < tp.height) continue;
+      labelTop = y;
       tp.paint(canvas, Offset(plot.left - tp.width - 5, y - tp.height / 2));
     }
 
     // Vertical frequency lines
     if (_isLog) {
-      const majorFreqs = [
-        20, 30, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000,
-      ];
+      const majorFreqs = [20, 30, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000];
       if (settings.showSubgrid) {
         for (int decade = 10; decade <= 10000; decade *= 10) {
           for (int m = 2; m <= 9; m++) {
@@ -678,6 +747,8 @@ class _RtaPainter extends CustomPainter {
           }
         }
       }
+      double labelEnd = -100;
+      final lastWidth = viewMaxFreq >= 20000 ? labelStyle.fontSize! * 1.8 : 0;
       for (final fi in majorFreqs) {
         final f = fi.toDouble();
         if (f < viewMinFreq || f > viewMaxFreq) continue;
@@ -689,6 +760,10 @@ class _RtaPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
         final tx = (x - tp.width / 2).clamp(plot.left, plot.right - tp.width);
+        // The end labels matter most, so others give way to them.
+        if (fi != 20000 && tx + tp.width > plot.right - lastWidth - 6) continue;
+        if (tx < labelEnd + 5) continue;
+        labelEnd = tx + tp.width;
         tp.paint(canvas, Offset(tx, plot.bottom + 5));
       }
     } else {
@@ -696,12 +771,12 @@ class _RtaPainter extends CustomPainter {
       final fStep = fRange > 10000
           ? 2000.0
           : (fRange > 4000 ? 1000.0 : (fRange > 1500 ? 500.0 : 200.0));
-      for (double f = (viewMinFreq / fStep).ceil() * fStep;
-          f <= viewMaxFreq;
-          f += fStep) {
+      for (double f = (viewMinFreq / fStep).ceil() * fStep; f <= viewMaxFreq; f += fStep) {
         final x = _freqToX(f, plot);
         canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), majorPaint);
-        final text = f >= 1000 ? '${(f / 1000).toStringAsFixed(f % 1000 == 0 ? 0 : 1)}k' : '${f.round()}';
+        final text = f >= 1000
+            ? '${(f / 1000).toStringAsFixed(f % 1000 == 0 ? 0 : 1)}k'
+            : '${f.round()}';
         final tp = TextPainter(
           text: TextSpan(text: text, style: labelStyle),
           textDirection: TextDirection.ltr,
@@ -820,13 +895,12 @@ class _RtaPainter extends CustomPainter {
     if (curve.frequencies.length < 2) return;
     final path = Path();
     bool started = false;
-    final dbOffset = sweepOnlyMode ? 0.0 : -12.0;
+    final dbOffset = sweepOnlyMode || !curve.isResponse ? 0.0 : -12.0;
     for (int i = 0; i < curve.frequencies.length; i++) {
       final f = curve.frequencies[i];
       if (f < viewMinFreq * 0.95 || f > viewMaxFreq * 1.05) continue;
       final x = _freqToX(f, plot);
-      final y = _dbToY(curve.magnitudesDb[i] + dbOffset, plot)
-          .clamp(plot.top - 4, plot.bottom + 4);
+      final y = _dbToY(curve.magnitudesDb[i] + dbOffset, plot).clamp(plot.top - 4, plot.bottom + 4);
       if (!started) {
         path.moveTo(x, y);
         started = true;
@@ -845,12 +919,7 @@ class _RtaPainter extends CustomPainter {
     );
   }
 
-  void _drawDiffCurve(
-    Canvas canvas,
-    Rect plot,
-    MeasurementCurve a,
-    MeasurementCurve b,
-  ) {
+  void _drawDiffCurve(Canvas canvas, Rect plot, MeasurementCurve a, MeasurementCurve b) {
     final steps = 160;
     final path = Path();
     final refDb = sweepOnlyMode ? 0.0 : (viewMinDb + viewMaxDb) * 0.5;
@@ -895,6 +964,39 @@ class _RtaPainter extends CustomPainter {
     return c.magnitudesDb[lo] + (c.magnitudesDb[hi] - c.magnitudesDb[lo]) * t;
   }
 
+  void _shadeUnreliable(Canvas canvas, Rect plot, MeasurementCurve c) {
+    final fill = Paint()..color = theme.warning.withValues(alpha: 0.13);
+    final line = Paint()
+      ..color = theme.warning.withValues(alpha: 0.28)
+      ..strokeWidth = 1;
+    int i = 0;
+    while (i < c.frequencies.length) {
+      if (c.isReliableAt(i)) {
+        i++;
+        continue;
+      }
+      final from = i;
+      while (i < c.frequencies.length && !c.isReliableAt(i)) {
+        i++;
+      }
+      final area = Rect.fromLTRB(
+        _freqToX(c.frequencies[from], plot),
+        plot.top,
+        _freqToX(c.frequencies[math.min(i, c.frequencies.length - 1)], plot),
+        plot.bottom,
+      ).intersect(plot);
+      if (area.width <= 0) continue;
+      canvas.drawRect(area, fill);
+      // Stripes, so the shading does not depend on colour alone.
+      canvas.save();
+      canvas.clipRect(area);
+      for (double x = area.left - area.height; x < area.right; x += 14) {
+        canvas.drawLine(Offset(x, area.bottom), Offset(x + area.height, area.top), line);
+      }
+      canvas.restore();
+    }
+  }
+
   void _drawTargetCurve(Canvas canvas, Rect plot) {
     final path = Path();
     final refDb = sweepOnlyMode ? 0.0 : (viewMinDb + viewMaxDb) * 0.55;
@@ -930,7 +1032,7 @@ class _RtaPainter extends CustomPainter {
         text: label,
         style: AppThemes.monoStyle.copyWith(
           color: theme.isDark ? const Color(0xFF0A0D12) : Colors.white,
-          fontSize: 9.8,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -975,16 +1077,8 @@ class _RtaPainter extends CustomPainter {
     canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), guidePaint);
 
     final snapY = _dbToY(measuredDb, plot).clamp(plot.top, plot.bottom);
-    canvas.drawCircle(
-      Offset(x, snapY),
-      5,
-      Paint()..color = theme.primary,
-    );
-    canvas.drawCircle(
-      Offset(x, snapY),
-      2.5,
-      Paint()..color = theme.plotBackground,
-    );
+    canvas.drawCircle(Offset(x, snapY), 5, Paint()..color = theme.primary);
+    canvas.drawCircle(Offset(x, snapY), 2.5, Paint()..color = theme.plotBackground);
 
     final freqStr = freq >= 1000
         ? '${(freq / 1000).toStringAsFixed(2)} kHz'
@@ -995,7 +1089,7 @@ class _RtaPainter extends CustomPainter {
         text: text,
         style: AppThemes.monoStyle.copyWith(
           color: theme.textPrimary,
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1008,14 +1102,8 @@ class _RtaPainter extends CustomPainter {
     if (bx + bw > plot.right - 4) bx = x - bw - 10;
     double by = plot.top + 8;
 
-    final rr = RRect.fromRectAndRadius(
-      Rect.fromLTWH(bx, by, bw, bh),
-      const Radius.circular(8),
-    );
-    canvas.drawRRect(
-      rr,
-      Paint()..color = theme.surfaceElevated.withValues(alpha: 0.95),
-    );
+    final rr = RRect.fromRectAndRadius(Rect.fromLTWH(bx, by, bw, bh), const Radius.circular(8));
+    canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.95));
     canvas.drawRRect(
       rr,
       Paint()

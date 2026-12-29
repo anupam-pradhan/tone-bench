@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 class StudioThemePreset {
@@ -77,21 +78,17 @@ class StudioThemePreset {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.6,
         ),
-        titleLarge: TextStyle(
-          color: textPrimary,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
-        ),
+        titleLarge: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, letterSpacing: -0.3),
         titleMedium: TextStyle(
           color: textPrimary,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.1,
         ),
-        bodyMedium: TextStyle(color: textPrimary, fontSize: 13.5),
-        bodySmall: TextStyle(color: textSecondary, fontSize: 11.5),
+        bodyMedium: TextStyle(color: textPrimary, fontSize: 14),
+        bodySmall: TextStyle(color: textSecondary, fontSize: 12),
         labelSmall: TextStyle(
           color: textMuted,
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.4,
         ),
@@ -111,14 +108,10 @@ class StudioThemePreset {
               : textSecondary,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primary
-              : surfaceElevated,
+          (states) => states.contains(WidgetState.selected) ? primary : surfaceElevated,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primary
-              : border,
+          (states) => states.contains(WidgetState.selected) ? primary : border,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -146,6 +139,29 @@ class AppThemes {
 
   static const List<StudioThemePreset> presets = [
     StudioThemePreset(
+      id: 'workbench',
+      name: 'Workbench',
+      brightness: Brightness.dark,
+      background: Color(0xFF101413),
+      surface: Color(0xFF181D1C),
+      surfaceElevated: Color(0xFF222928),
+      border: Color(0xFF34403D),
+      plotBackground: Color(0xFF0C100F),
+      gridMajor: Color(0xFF2A3532),
+      gridMinor: Color(0xFF182020),
+      textPrimary: Color(0xFFF2F5EE),
+      textSecondary: Color(0xFFB4C0BA),
+      textMuted: Color(0xFF8D9A95),
+      primary: Color(0xFFC5F04A),
+      secondary: Color(0xFFFF9466),
+      peakLine: Color(0xFFFF9466),
+      fastLine: Color(0xFFC5F04A),
+      slowLine: Color(0xFF6CCBFF),
+      danger: Color(0xFFFF6B6B),
+      warning: Color(0xFFFFC24B),
+      success: Color(0xFF5BE0A0),
+    ),
+    StudioThemePreset(
       id: 'obsidian_cyan',
       name: 'Obsidian Cyan',
       brightness: Brightness.dark,
@@ -158,13 +174,13 @@ class AppThemes {
       gridMinor: Color(0xFF121A24),
       textPrimary: Color(0xFFECF2F8),
       textSecondary: Color(0xFF93A4B8),
-      textMuted: Color(0xFF5D6F85),
+      textMuted: Color(0xFF79899C),
       primary: Color(0xFF22D3EE),
       secondary: Color(0xFFF59E0B),
       peakLine: Color(0xFFF97316),
       fastLine: Color(0xFF22D3EE),
       slowLine: Color(0xFF34D399),
-      danger: Color(0xFFEF4444),
+      danger: Color(0xFFED5253),
       warning: Color(0xFFF59E0B),
       success: Color(0xFF10B981),
     ),
@@ -181,13 +197,13 @@ class AppThemes {
       gridMinor: Color(0xFF161513),
       textPrimary: Color(0xFFF5F3EE),
       textSecondary: Color(0xFFA8A29E),
-      textMuted: Color(0xFF6B6560),
+      textMuted: Color(0xFF8C8681),
       primary: Color(0xFFF59E0B),
       secondary: Color(0xFF38BDF8),
       peakLine: Color(0xFFFB7185),
       fastLine: Color(0xFFFBBF24),
       slowLine: Color(0xFF38BDF8),
-      danger: Color(0xFFF43F5E),
+      danger: Color(0xFFF54764),
       warning: Color(0xFFF59E0B),
       success: Color(0xFF22C55E),
     ),
@@ -204,13 +220,13 @@ class AppThemes {
       gridMinor: Color(0xFF0E1D17),
       textPrimary: Color(0xFFE6F6EF),
       textSecondary: Color(0xFF8BB8A4),
-      textMuted: Color(0xFF547D6C),
+      textMuted: Color(0xFF6C9182),
       primary: Color(0xFF10B981),
       secondary: Color(0xFF34D399),
       peakLine: Color(0xFFFACC15),
       fastLine: Color(0xFF34D399),
       slowLine: Color(0xFF38BDF8),
-      danger: Color(0xFFEF4444),
+      danger: Color(0xFFED5352),
       warning: Color(0xFFFACC15),
       success: Color(0xFF10B981),
     ),
@@ -227,7 +243,7 @@ class AppThemes {
       gridMinor: Color(0xFF11192C),
       textPrimary: Color(0xFFEDF2FF),
       textSecondary: Color(0xFF91A4CC),
-      textMuted: Color(0xFF586C94),
+      textMuted: Color(0xFF7B8CAE),
       primary: Color(0xFF60A5FA),
       secondary: Color(0xFF2DD4BF),
       peakLine: Color(0xFFF472B6),
@@ -250,7 +266,7 @@ class AppThemes {
       gridMinor: Color(0xFF151024),
       textPrimary: Color(0xFFF3F0FF),
       textSecondary: Color(0xFFA69BC7),
-      textMuted: Color(0xFF6C628A),
+      textMuted: Color(0xFF8C83A6),
       primary: Color(0xFFA78BFA),
       secondary: Color(0xFF22D3EE),
       peakLine: Color(0xFFFB7185),
@@ -273,15 +289,15 @@ class AppThemes {
       gridMinor: Color(0xFFE9EEF5),
       textPrimary: Color(0xFF0F172A),
       textSecondary: Color(0xFF475569),
-      textMuted: Color(0xFF8A96A8),
-      primary: Color(0xFF0284C7),
-      secondary: Color(0xFFD97706),
+      textMuted: Color(0xFF616B7E),
+      primary: Color(0xFF076EA8),
+      secondary: Color(0xFF9D5914),
       peakLine: Color(0xFFDC2626),
       fastLine: Color(0xFF0284C7),
       slowLine: Color(0xFF059669),
-      danger: Color(0xFFDC2626),
-      warning: Color(0xFFD97706),
-      success: Color(0xFF059669),
+      danger: Color(0xFFCB2428),
+      warning: Color(0xFF9D5914),
+      success: Color(0xFF0B7758),
     ),
   ];
 
@@ -297,10 +313,7 @@ class AppThemes {
   ];
 
   static StudioThemePreset byId(String id) {
-    return presets.firstWhere(
-      (p) => p.id == id,
-      orElse: () => presets.first,
-    );
+    return presets.firstWhere((p) => p.id == id, orElse: () => presets.first);
   }
 
   static const TextStyle monoStyle = TextStyle(
@@ -310,11 +323,7 @@ class AppThemes {
 }
 
 class SpectrogramColormap {
-  const SpectrogramColormap({
-    required this.id,
-    required this.name,
-    required this.stops,
-  });
+  const SpectrogramColormap({required this.id, required this.name, required this.stops});
 
   final String id;
   final String name;

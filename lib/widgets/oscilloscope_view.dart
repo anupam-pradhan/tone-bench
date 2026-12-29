@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/ui_kit.dart';
 
 class OscilloscopeView extends StatefulWidget {
   const OscilloscopeView({
@@ -37,19 +40,34 @@ class _OscilloscopeViewState extends State<OscilloscopeView> {
 
     return Column(
       children: [
-        // Top live oscilloscope readout strip
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border(bottom: BorderSide(color: t.border)),
-          ),
-          child: Row(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TileGrid(
             children: [
-              _stat('FREQ', widget.dominantFreqHz >= 20 ? '${widget.dominantFreqHz.toStringAsFixed(1)} Hz' : '--', t.primary, t),
-              _stat('Vpp / FS', (peakAmp * 2.0).toStringAsFixed(3), t.secondary, t),
-              _stat('RMS', '${widget.rmsDbfs.toStringAsFixed(1)} dB', t.slowLine, t),
-              _stat('CREST', '${widget.crestFactorDb.toStringAsFixed(1)} dB', t.textPrimary, t),
+              ValueTile(
+                theme: t,
+                label: tr('Main tone'),
+                value: widget.dominantFreqHz >= 20
+                    ? '${widget.dominantFreqHz.toStringAsFixed(1)} Hz'
+                    : '–',
+              ),
+              ValueTile(
+                theme: t,
+                label: tr('Peak'),
+                value: '${(peakAmp * 100).round()}%',
+                color: peakAmp > 0.98 ? t.danger : null,
+                help: tr(
+                  'How close the wave gets to the loudest the microphone can record. At 100% the sound is distorted.',
+                ),
+              ),
+              ValueTile(
+                theme: t,
+                label: tr('Punch'),
+                value: '${widget.crestFactorDb.toStringAsFixed(1)} dB',
+                help: tr(
+                  'Crest factor. A pure tone is about 3 dB. Music and speech are higher because they have short peaks.',
+                ),
+              ),
             ],
           ),
         ),
@@ -67,52 +85,29 @@ class _OscilloscopeViewState extends State<OscilloscopeView> {
             ),
           ),
         ),
-        // Scope controls bar (timebase, gain, rising-edge trigger)
         Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border(top: BorderSide(color: t.border)),
-          ),
+          width: double.infinity,
+          color: t.surface,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                Text(
-                  'TIME:',
-                  style: TextStyle(color: t.textMuted, fontSize: 9.5, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(width: 5),
-                for (final ms in [5.0, 10.0, 20.0, 40.0]) ...[
-                  _pill(
-                    '${ms.round()}ms',
-                    selected: _windowMs == ms,
-                    t: t,
-                    onTap: () => setState(() => _windowMs = ms),
+                for (final ms in [5.0, 10.0, 20.0, 40.0])
+                  _choice(
+                    '${ms.round()} ms',
+                    _windowMs == ms,
+                    () => setState(() => _windowMs = ms),
                   ),
-                  const SizedBox(width: 4),
-                ],
-                const SizedBox(width: 8),
-                Text(
-                  'GAIN:',
-                  style: TextStyle(color: t.textMuted, fontSize: 9.5, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(width: 5),
-                for (final g in [1.0, 2.0, 4.0, 8.0]) ...[
-                  _pill(
-                    '${g.round()}x',
-                    selected: _gain == g,
-                    t: t,
-                    onTap: () => setState(() => _gain = g),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                const SizedBox(width: 8),
-                _pill(
-                  _triggerEnabled ? 'TRIG: RISE' : 'TRIG: FREE',
+                const SizedBox(width: 10),
+                for (final g in [1.0, 2.0, 4.0, 8.0])
+                  _choice('×${g.round()}', _gain == g, () => setState(() => _gain = g)),
+                const SizedBox(width: 10),
+                AppChip(
+                  theme: t,
+                  icon: Icons.lock_clock_outlined,
+                  label: tr('Hold wave still'),
                   selected: _triggerEnabled,
-                  t: t,
                   onTap: () => setState(() => _triggerEnabled = !_triggerEnabled),
                 ),
               ],
@@ -132,55 +127,16 @@ class _OscilloscopeViewState extends State<OscilloscopeView> {
     return m;
   }
 
-  Widget _stat(String label, String val, Color color, StudioThemePreset t) {
-    return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: t.textMuted,
-              fontSize: 8.8,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
-          ),
-          Text(
-            val,
-            style: AppThemes.monoStyle.copyWith(
-              color: color,
-              fontSize: 11.2,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pill(String label, {required bool selected, required StudioThemePreset t, required VoidCallback onTap}) {
-    return InkWell(
+  Widget _choice(String label, bool selected, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: AppChip(
+      theme: widget.theme,
+      label: label,
+      selected: selected,
+      exclusive: true,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? t.primary.withValues(alpha: 0.16) : t.surfaceElevated,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: selected ? t.primary : t.border),
-        ),
-        child: Text(
-          label,
-          style: AppThemes.monoStyle.copyWith(
-            color: selected ? t.primary : t.textSecondary,
-            fontSize: 10.2,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _ScopePainter extends CustomPainter {
@@ -202,7 +158,12 @@ class _ScopePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final plot = Rect.fromLTRB(34, 10, math.max(80, size.width - 10), math.max(40, size.height - 22));
+    final plot = Rect.fromLTRB(
+      34,
+      10,
+      math.max(80, size.width - 10),
+      math.max(40, size.height - 22),
+    );
     canvas.drawRect(Offset.zero & size, Paint()..color = theme.plotBackground);
 
     final gridMajor = Paint()
@@ -211,12 +172,16 @@ class _ScopePainter extends CustomPainter {
     final gridMinor = Paint()
       ..color = theme.gridMinor
       ..strokeWidth = 0.5;
-    final labelStyle = AppThemes.monoStyle.copyWith(color: theme.textMuted, fontSize: 9.0);
+    final labelStyle = AppThemes.monoStyle.copyWith(color: theme.textMuted, fontSize: 11);
 
     // 8 horizontal divisions (time) and 6 vertical divisions (amplitude)
     for (int i = 0; i <= 8; i++) {
       final x = plot.left + (i / 8.0) * plot.width;
-      canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), i % 2 == 0 ? gridMajor : gridMinor);
+      canvas.drawLine(
+        Offset(x, plot.top),
+        Offset(x, plot.bottom),
+        i % 2 == 0 ? gridMajor : gridMinor,
+      );
       if (i % 2 == 0) {
         final ms = (i / 8.0) * windowMs;
         final tp = TextPainter(
@@ -229,7 +194,15 @@ class _ScopePainter extends CustomPainter {
     }
     for (int j = 0; j <= 4; j++) {
       final y = plot.top + (j / 4.0) * plot.height;
-      canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), j == 2 ? (Paint()..color = theme.border..strokeWidth = 1.1) : gridMajor);
+      canvas.drawLine(
+        Offset(plot.left, y),
+        Offset(plot.right, y),
+        j == 2
+            ? (Paint()
+                ..color = theme.border
+                ..strokeWidth = 1.1)
+            : gridMajor,
+      );
       final amp = (1.0 - j / 2.0) / gain;
       final tp = TextPainter(
         text: TextSpan(text: amp.toStringAsFixed(2), style: labelStyle),

@@ -1,13 +1,11 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:tonebench/l10n/tr.dart';
+import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/ui_kit.dart';
 
+/// Explains the app and why it needs the microphone, before Android asks.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    required this.theme,
-    required this.onGetStarted,
-  });
+  const OnboardingScreen({super.key, required this.theme, required this.onGetStarted});
 
   final StudioThemePreset theme;
   final VoidCallback onGetStarted;
@@ -16,146 +14,105 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim;
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  bool _started = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 6),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
+  void _start() {
+    if (_started) return;
+    setState(() => _started = true);
+    widget.onGetStarted();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = widget.theme;
-
     return Scaffold(
       backgroundColor: t.background,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: math.max(0, constraints.maxHeight - 36),
-              ),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            gradient: LinearGradient(colors: [t.primary, t.secondary]),
-                          ),
-                          child: Icon(
-                            Icons.graphic_eq_rounded,
-                            size: 20,
-                            color: t.isDark ? const Color(0xFF061014) : Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'SpectralScan Pro',
-                          style: TextStyle(
-                            color: t.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: widget.onGetStarted,
-                          child: Text('Skip', style: TextStyle(color: t.textSecondary)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Live animated hero spectrum banner
-                    Container(
-                      height: 148,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: t.plotBackground,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: t.border),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(24, 36, 24, 12),
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: BrandMark(theme: t, size: 68),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: AnimatedBuilder(
-                        animation: _anim,
-                        builder: (_, _) => CustomPaint(
-                          painter: _HeroWavePainter(
-                            theme: t,
-                            phase: _anim.value * math.pi * 2.0,
-                          ),
+                      const SizedBox(height: 24),
+                      Text(
+                        tr('See what you hear'),
+                        style: TextStyle(
+                          color: t.textPrimary,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Studio-Grade Sound\nAnalysis in Your Pocket',
-                      style: TextStyle(
-                        color: t.textPrimary,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        height: 1.12,
+                      const SizedBox(height: 10),
+                      Text(
+                        tr('ToneBench turns your phone into a set of sound measuring tools.'),
+                        style: TextStyle(color: t.textSecondary, fontSize: 16, height: 1.4),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Real-time FFT, split waterfall, acoustic sine sweeps, SPL safety meter & notched tinnitus relief — 100% offline with zero ads.',
-                      style: TextStyle(
-                        color: t.textSecondary,
-                        fontSize: 13.0,
-                        height: 1.4,
+                      const SizedBox(height: 28),
+                      _row(
+                        t,
+                        Icons.graphic_eq_rounded,
+                        tr('Look at sound live'),
+                        tr('Find hums, tones and noise on a moving chart.'),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _featureRow(t, Icons.stacked_line_chart_rounded, 'Split RTA + Waterfall', 'FFT line, ISO 31-band 1/3-oct bars & Peak Hold reset', t.primary),
-                    const SizedBox(height: 12),
-                    _featureRow(t, Icons.sensors_rounded, 'Sweeps, IR & Room Health', 'RT60, EDT, C50/C80, EDC curve & FRD crossover export', t.secondary),
-                    const SizedBox(height: 12),
-                    _featureRow(t, Icons.shield_rounded, 'Zero Ads • Offline Private', 'Audio stays in RAM. Mic auto-releases in background.', t.success),
-                    const Spacer(),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton.icon(
-                        onPressed: widget.onGetStarted,
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                        label: const Text(
-                          'Launch Audio Studio',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: t.primary,
-                          foregroundColor: t.isDark ? const Color(0xFF061014) : Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                      _row(
+                        t,
+                        Icons.speaker_rounded,
+                        tr('Test speakers and rooms'),
+                        tr('Play a sweep and see where the bass is too strong or weak.'),
+                      ),
+                      _row(
+                        t,
+                        Icons.speed_rounded,
+                        tr('Check levels and tuning'),
+                        tr('Measure loudness, tune an instrument, or play test tones.'),
+                      ),
+                      const SizedBox(height: 8),
+                      AppCard(
+                        theme: t,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.mic_rounded, color: t.primary, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                tr(
+                                  'Android will ask to use the microphone. Sound is measured on this phone and is never uploaded.',
+                                ),
+                                style: TextStyle(color: t.textPrimary, fontSize: 14, height: 1.4),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _started ? null : _start,
+                      child: Text(
+                        tr('Start'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -163,122 +120,27 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _featureRow(
-    StudioThemePreset t,
-    IconData icon,
-    String title,
-    String subtitle,
-    Color color,
-  ) {
-    return Row(
+  Widget _row(StudioThemePreset t, IconData icon, String title, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: color.withValues(alpha: 0.35)),
-          ),
-          child: Icon(icon, size: 20, color: color),
-        ),
-        const SizedBox(width: 12),
+        Icon(icon, size: 26, color: t.primary),
+        const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  color: t.textPrimary,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(color: t.textPrimary, fontSize: 16, fontWeight: FontWeight.w700),
               ),
-              Text(
-                subtitle,
-                style: TextStyle(color: t.textSecondary, fontSize: 11.4),
-              ),
+              const SizedBox(height: 2),
+              Text(text, style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.35)),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _HeroWavePainter extends CustomPainter {
-  _HeroWavePainter({required this.theme, required this.phase});
-
-  final StudioThemePreset theme;
-  final double phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final grid = Paint()
-      ..color = theme.gridMinor
-      ..strokeWidth = 0.8;
-    for (int i = 1; i < 6; i++) {
-      final y = size.height * i / 6;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    for (int i = 1; i < 8; i++) {
-      final x = size.width * i / 8;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-
-    void drawWave(double amp, double freq, double speed, Color color, bool fill) {
-      final path = Path();
-      final fillPath = Path()..moveTo(0, size.height);
-      const steps = 120;
-      for (int i = 0; i <= steps; i++) {
-        final nx = i / steps;
-        final env = math.sin(nx * math.pi);
-        final y = size.height * 0.62 -
-            (math.sin(nx * math.pi * freq + phase * speed) * 0.55 +
-                    math.cos(nx * math.pi * (freq * 1.9) - phase * speed * 1.3) * 0.45) *
-                amp *
-                env *
-                size.height;
-        final x = nx * size.width;
-        if (i == 0) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-        fillPath.lineTo(x, y);
-      }
-      if (fill) {
-        fillPath
-          ..lineTo(size.width, size.height)
-          ..close();
-        canvas.drawPath(
-          fillPath,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                color.withValues(alpha: 0.30),
-                color.withValues(alpha: 0.01),
-              ],
-            ).createShader(Offset.zero & size),
-        );
-      }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
-      );
-    }
-
-    drawWave(0.28, 4.0, 1.0, theme.slowLine.withValues(alpha: 0.7), false);
-    drawWave(0.36, 5.5, 2.0, theme.primary, true);
-    drawWave(0.22, 8.0, 1.5, theme.secondary.withValues(alpha: 0.85), false);
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroWavePainter oldDelegate) => true;
+    ),
+  );
 }
