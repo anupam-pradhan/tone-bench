@@ -13,7 +13,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.spectralscan.pro"
+    namespace = "com.tonebench.analyzer"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.spectralscan.pro"
+        applicationId = "com.tonebench.analyzer"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -47,6 +47,7 @@ android {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
+                // Only for installing a test APK. Bundles for Google Play are blocked below.
                 signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
@@ -54,6 +55,17 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
+            )
+        }
+    }
+}
+
+// Google Play rejects debug-signed bundles, so stop early with a clear message.
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    doFirst {
+        if (!keystorePropertiesFile.exists()) {
+            throw GradleException(
+                "android/key.properties is missing. Copy key.properties.example and add your upload key before building a bundle for Google Play.",
             )
         }
     }
