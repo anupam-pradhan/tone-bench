@@ -1,1 +1,1 @@
-SpectralScan: Analyseur FFT
+ToneBench: Analyseur FFT

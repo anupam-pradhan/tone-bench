@@ -1,1 +1,1 @@
-SpectralScan: FFT 오디오 분석기
+ToneBench: FFT 오디오 분석기

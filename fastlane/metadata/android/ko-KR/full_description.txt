@@ -1,1 +1,1 @@
-SpectralScan Pro는 Android용 전문가급 오디오 분석 앱입니다. 실시간 FFT RTA, 분할 워터폴, 오실로스코프, 사인 스윕 및 RT60/EDC, 룸 모드 계산기, THD/SINAD, LAeq 로거, 이명 노치 노이즈, PNG/CSV/FRD 내보내기 지원. 영상 3개 시청 시 오늘 하루 광고 제거 & Pro 잠금 해제!
+ToneBench는 Android용 전문가급 오디오 분석 앱입니다. 실시간 FFT RTA, 분할 워터폴, 오실로스코프, 사인 스윕 및 RT60/EDC, 룸 모드 계산기, THD/SINAD, LAeq 로거, 이명 노치 노이즈, PNG/CSV/FRD 내보내기 지원. 영상 3개 시청 시 오늘 하루 광고 제거 & Pro 잠금 해제!

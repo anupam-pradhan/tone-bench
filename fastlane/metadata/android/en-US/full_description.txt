@@ -1,12 +1,31 @@
-SpectralScan Pro turns your Android phone into a complete studio audio analysis suite.
+ToneBench turns your phone into a set of sound measuring tools. It has no ads and no tracking, and your sound stays on your phone.
 
-• Real-Time FFT Spectrum Analyzer (RTA) & ISO 31-Band 1/3-Octave Bars
-• Split RTA + Scrolling Waterfall Spectrogram (6 scientific colormaps)
-• Triggered Oscilloscope (ms/div, gain, rising-edge trigger)
-• Sine Sweep & Impulse Response (RT60, EDT, C50/C80, Schroeder EDC, Room Health)
-• SPL / LAeq Sound Level Meter (A/C/Z weighting, WHO safety zone, 60s history & CSV Logger)
-• Musical Tuner, Pitch/Hum Detector & Real-Time THD / SINAD Distortion Analyzer
-• Room Mode Standing-Wave Calculator with RTA/Sweep Overlay
-• White/Pink/Brown Noise, Notched Tinnitus Relief, Polarity Pulse & Tone Generator
-• Import REW mic calibration files (.cal/.txt/.csv) & Export PNG / CSV / FRD
-• Watch 3 short videos for a FREE Same-Day Ad-Free Pro Pass, or unlock lifetime once!
+SEE SOUND LIVE
+• Spectrum with average and peak lines
+• Waterfall that shows how sound changes over time
+• Scope for the shape of the wave
+• Full-screen charts, upright or sideways, with labels you can move
+
+MEASURE ROOMS AND SPEAKERS
+• Play a sweep and see which tones are too strong or weak
+• A check after every sweep tells you if it was noisy or too loud
+• Echo time overall and by pitch
+
+READ, TUNE AND TEST
+• Loudness meter with A, C and Z settings
+• Tuner and strongest tones
+• Test tones, pink, white and brown noise, and a speaker polarity check
+• Room resonance calculator, distortion, 31 bands and noise log
+• Engine and fan speed estimated from sound
+
+BETTER ACCURACY
+• Raw microphone sound on phones that support it
+• USB microphones and correction files
+
+PRO, ONE PAYMENT
+• Averaged sweeps, projects with notes, before and after
+• PDF reports and automatic EQ, with filters for equalizers and convolution players
+• Shading that shows which parts of a sweep are uncertain
+• Your own target line, record and replay, audio files
+
+A phone is not a certified sound level meter. Match it to a real meter for closer readings, and use a measurement microphone for deep bass.

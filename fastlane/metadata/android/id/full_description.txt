@@ -1,1 +1,1 @@
-SpectralScan Pro adalah alat analisis audio lengkap untuk Android: RTA FFT, split waterfall, oscilloscope, sine sweep RT60/EDC, kalkulator mode ruangan, THD/SINAD, SPL/LAeq logger CSV, terapi tinnitus notched noise, dan ekspor PNG/CSV/FRD. Tonton 3 video untuk bebas iklan & Pro hari ini!
+ToneBench adalah alat analisis audio lengkap untuk Android: RTA FFT, split waterfall, oscilloscope, sine sweep RT60/EDC, kalkulator mode ruangan, THD/SINAD, SPL/LAeq logger CSV, terapi tinnitus notched noise, dan ekspor PNG/CSV/FRD. Tonton 3 video untuk bebas iklan & Pro hari ini!

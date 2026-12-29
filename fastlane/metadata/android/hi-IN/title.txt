@@ -1,1 +1,1 @@
-SpectralScan: FFT ऑडियो एनालाइज़र
+ToneBench: FFT ऑडियो एनालाइज़र

@@ -1,1 +1,1 @@
-SpectralScan ProはAndroid向けの本格オーディオ解析ツールです。リアルタイムFFT RTA、分割ウォーターフォール、オシロスコープ、サインスイープ＆RT60/EDC、ルームモード計算、THD/SINAD、dBA/LAeq騒音ロガー、耳鳴りノッチノイズ、PNG/CSV/FRD出力対応。動画3本視聴で当日広告なし＆Pro解放！
+ToneBenchはAndroid向けの本格オーディオ解析ツールです。リアルタイムFFT RTA、分割ウォーターフォール、オシロスコープ、サインスイープ＆RT60/EDC、ルームモード計算、THD/SINAD、dBA/LAeq騒音ロガー、耳鳴りノッチノイズ、PNG/CSV/FRD出力対応。動画3本視聴で当日広告なし＆Pro解放！
