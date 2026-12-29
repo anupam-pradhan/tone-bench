@@ -22,6 +22,7 @@ import 'package:tonebench/widgets/replay_bar.dart';
 import 'package:tonebench/widgets/rta_plot.dart';
 import 'package:tonebench/widgets/spectrogram_view.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 enum HomeTab {
   sound('Sound', Icons.graphic_eq_rounded),
@@ -176,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              _body(t),
+                              Appear(key: ValueKey(_tab), child: _body(t)),
                               if (full)
                                 Positioned(
                                   left: 48,
@@ -356,18 +357,22 @@ class _HomeScreenState extends State<HomeScreen> {
           key: _exportKey,
           child: Semantics(
             label: _plotSummary(),
-            child: switch (_view) {
-              SoundView.spectrum => _spectrum(t),
-              SoundView.waterfall => _waterfall(t),
-              SoundView.scope => OscilloscopeView(
-                theme: t,
-                waveform: engine.latestWaveform,
-                sampleRate: AudioEngine.sampleRate,
-                dominantFreqHz: engine.dominantPeak.frequency,
-                rmsDbfs: engine.instantRmsDb,
-                crestFactorDb: engine.crestFactorDb,
-              ),
-            },
+            child: Appear(
+              key: ValueKey(_view),
+              rise: 0,
+              child: switch (_view) {
+                SoundView.spectrum => _spectrum(t),
+                SoundView.waterfall => _waterfall(t),
+                SoundView.scope => OscilloscopeView(
+                  theme: t,
+                  waveform: engine.latestWaveform,
+                  sampleRate: AudioEngine.sampleRate,
+                  dominantFreqHz: engine.dominantPeak.frequency,
+                  rmsDbfs: engine.instantRmsDb,
+                  crestFactorDb: engine.crestFactorDb,
+                ),
+              },
+            ),
           ),
         ),
       ),
@@ -540,7 +545,15 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: engine.isPaused ? t.warning : t.primary,
               foregroundColor: onAccent(t),
             ),
-            icon: Icon(engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 22),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+              child: Icon(
+                engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                key: ValueKey(engine.isPaused),
+                size: 22,
+              ),
+            ),
           ),
           Expanded(
             child: SingleChildScrollView(

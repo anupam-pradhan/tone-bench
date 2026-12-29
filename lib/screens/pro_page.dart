@@ -5,6 +5,7 @@ import 'package:tonebench/services/audio_engine.dart';
 import 'package:tonebench/services/billing_service.dart';
 import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 /// Opens the unlock page unless Pro is already on.
 Future<bool> requirePro(BuildContext context, BillingService billing, AudioEngine engine) async {
@@ -58,33 +59,40 @@ class ProPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               for (final f in ProFeature.values)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.check_rounded, color: t.primary, size: 22),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr(f.title),
-                              style: TextStyle(
-                                color: t.textPrimary,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
+                Appear(
+                  order: f.index,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_rounded, color: t.primary, size: 22),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tr(f.title),
+                                style: TextStyle(
+                                  color: t.textPrimary,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            Text(
-                              tr(f.description),
-                              style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.35),
-                            ),
-                          ],
+                              Text(
+                                tr(f.description),
+                                style: TextStyle(
+                                  color: t.textSecondary,
+                                  fontSize: 14,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               const SizedBox(height: 22),

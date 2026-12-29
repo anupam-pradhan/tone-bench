@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 /// Shared building blocks, so every screen has the same spacing and touch sizes.
 
@@ -142,40 +143,48 @@ class AppChip extends StatelessWidget {
       selected: selected,
       inMutuallyExclusiveGroup: exclusive,
       enabled: onTap != null,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              height: 38,
-              width: expand ? double.infinity : null,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: selected ? accent.withValues(alpha: 0.14) : theme.surfaceElevated,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: selected ? accent : theme.border),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 6)],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 13,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      child: PressScale(
+        enabled: onTap != null,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              widthFactor: 1,
+              child: AnimatedContainer(
+                duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+                height: 38,
+                width: expand ? double.infinity : null,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: selected ? accent.withValues(alpha: 0.14) : theme.surfaceElevated,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? accent : theme.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 17, color: fg),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: 13,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -235,11 +244,14 @@ class ValueTile extends StatelessWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: theme.textSecondary, fontSize: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(color: theme.textSecondary, fontSize: 12),
+                          ),
                         ),
                       ),
                       if (icon != null) ...[
@@ -325,39 +337,42 @@ class NoticeBar extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: Container(
-        width: double.infinity,
-        color: Color.alphaBlend(color.withValues(alpha: 0.14), theme.surface),
-        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 19, color: color),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  text,
-                  style: TextStyle(color: theme.textPrimary, fontSize: 13, height: 1.3),
+      child: Appear(
+        rise: -8,
+        child: Container(
+          width: double.infinity,
+          color: Color.alphaBlend(color.withValues(alpha: 0.14), theme.surface),
+          padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    text,
+                    style: TextStyle(color: theme.textPrimary, fontSize: 13, height: 1.3),
+                  ),
                 ),
               ),
-            ),
-            if (actionLabel != null)
-              TextButton(
-                onPressed: onAction,
-                style: TextButton.styleFrom(foregroundColor: color),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              if (actionLabel != null)
+                TextButton(
+                  onPressed: onAction,
+                  style: TextButton.styleFrom(foregroundColor: color),
+                  child: Text(
+                    actionLabel!,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
-            if (onClose != null)
-              IconButton(
-                tooltip: tr('Close'),
-                onPressed: onClose,
-                icon: Icon(Icons.close_rounded, size: 18, color: theme.textSecondary),
-              ),
-          ],
+              if (onClose != null)
+                IconButton(
+                  tooltip: tr('Close'),
+                  onPressed: onClose,
+                  icon: Icon(Icons.close_rounded, size: 18, color: theme.textSecondary),
+                ),
+            ],
+          ),
         ),
       ),
     );

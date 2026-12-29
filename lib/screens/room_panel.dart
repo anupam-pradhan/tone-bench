@@ -14,6 +14,7 @@ import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/impulse_plot.dart';
 import 'package:tonebench/widgets/rta_plot.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 String channelLabel(OutputChannel c) => switch (c) {
   OutputChannel.both => tr('Both'),
@@ -120,7 +121,11 @@ class _RoomPanelState extends State<RoomPanel> {
         ),
         _resultNotice(),
         Expanded(
-          child: curve == null ? _guide() : (_echoes ? _echoView(curve) : _responseView(curve)),
+          child: Appear(
+            key: ValueKey((curve?.id, _echoes)),
+            rise: 0,
+            child: curve == null ? _guide() : (_echoes ? _echoView(curve) : _responseView(curve)),
+          ),
         ),
         _controls(),
       ],

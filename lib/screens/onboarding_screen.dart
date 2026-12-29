@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 /// Explains the app and why it needs the microphone, before Android asks.
 class OnboardingScreen extends StatefulWidget {
@@ -58,41 +59,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         style: TextStyle(color: t.textSecondary, fontSize: 16, height: 1.4),
                       ),
                       const SizedBox(height: 28),
-                      _row(
-                        t,
-                        Icons.graphic_eq_rounded,
-                        tr('Look at sound live'),
-                        tr('Find hums, tones and noise on a moving chart.'),
+                      Appear(
+                        order: 2,
+                        rise: 18,
+                        child: _row(
+                          t,
+                          Icons.graphic_eq_rounded,
+                          tr('Look at sound live'),
+                          tr('Find hums, tones and noise on a moving chart.'),
+                        ),
                       ),
-                      _row(
-                        t,
-                        Icons.speaker_rounded,
-                        tr('Test speakers and rooms'),
-                        tr('Play a sweep and see where the bass is too strong or weak.'),
+                      Appear(
+                        order: 4,
+                        rise: 18,
+                        child: _row(
+                          t,
+                          Icons.speaker_rounded,
+                          tr('Test speakers and rooms'),
+                          tr('Play a sweep and see where the bass is too strong or weak.'),
+                        ),
                       ),
-                      _row(
-                        t,
-                        Icons.speed_rounded,
-                        tr('Check levels and tuning'),
-                        tr('Measure loudness, tune an instrument, or play test tones.'),
+                      Appear(
+                        order: 6,
+                        rise: 18,
+                        child: _row(
+                          t,
+                          Icons.speed_rounded,
+                          tr('Check levels and tuning'),
+                          tr('Measure loudness, tune an instrument, or play test tones.'),
+                        ),
                       ),
                       const SizedBox(height: 8),
-                      AppCard(
-                        theme: t,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.mic_rounded, color: t.primary, size: 22),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                tr(
-                                  'Android will ask to use the microphone. Sound is measured on this phone and is never uploaded.',
+                      Appear(
+                        order: 8,
+                        rise: 18,
+                        child: AppCard(
+                          theme: t,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.mic_rounded, color: t.primary, size: 22),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  tr(
+                                    'Android will ask to use the microphone. Sound is measured on this phone and is never uploaded.',
+                                  ),
+                                  style: TextStyle(color: t.textPrimary, fontSize: 14, height: 1.4),
                                 ),
-                                style: TextStyle(color: t.textPrimary, fontSize: 14, height: 1.4),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],

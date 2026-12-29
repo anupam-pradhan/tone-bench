@@ -5,6 +5,7 @@ import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/models/analyzer_models.dart';
 import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
+import 'package:tonebench/widgets/motion.dart';
 
 /// Loudness, the last minute, and a tuner for the strongest note.
 class MeterPanel extends StatelessWidget {
@@ -78,12 +79,20 @@ class MeterPanel extends StatelessWidget {
                     SizedBox(
                       height: 176,
                       width: double.infinity,
-                      child: CustomPaint(
-                        painter: _SplArcPainter(
-                          theme: t,
-                          splValue: splFast,
-                          peakHoldValue: splPeakHold,
-                          accent: levelColor,
+                      child: TweenAnimationBuilder<double>(
+                        // Glides between readings, so the arc never jumps.
+                        tween: Tween(end: splFast),
+                        duration: reduceMotion(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        builder: (_, arc, child) => CustomPaint(
+                          painter: _SplArcPainter(
+                            theme: t,
+                            splValue: arc,
+                            peakHoldValue: splPeakHold,
+                            accent: levelColor,
+                          ),
+                          child: child,
                         ),
                         child: Center(
                           child: Padding(
