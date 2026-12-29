@@ -286,7 +286,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                     if (project == null)
                       const Padding(
                         padding: EdgeInsets.all(12),
-                        child: Icon(Icons.unfold_more_rounded),
+                        child: Icon(Icons.unfold_more_sharp),
                       )
                     else
                       PopupMenuButton<String>(
@@ -305,12 +305,12 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
               Wrap(
                 spacing: 8,
                 children: [
-                  _proChip(Icons.join_full_rounded, tr('Average'), _average),
-                  _proChip(Icons.compare_rounded, tr('Before and after'), _compare),
+                  _proChip(Icons.join_full_sharp, tr('Average'), _average),
+                  _proChip(Icons.compare_sharp, tr('Before and after'), _compare),
                   _proChip(Icons.picture_as_pdf_outlined, tr('PDF report'), _report),
                   AppChip(
                     theme: t,
-                    icon: Icons.add_chart_rounded,
+                    icon: Icons.add_chart_sharp,
                     label: tr('Save live spectrum'),
                     onTap: () async {
                       await engine.snapshotCurrentRta(
@@ -328,7 +328,6 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: EmptyState(
                     theme: t,
-                    icon: Icons.layers_outlined,
                     title: tr('Nothing saved here yet'),
                     message: tr(
                       'Play a sweep in Room, or save the live spectrum with the button above.',
@@ -380,7 +379,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
 
   Widget _proChip(IconData icon, String label, VoidCallback onTap) => AppChip(
     theme: t,
-    icon: billing.isPro ? icon : Icons.lock_outline_rounded,
+    icon: billing.isPro ? icon : Icons.lock_outline_sharp,
     label: label,
     onTap: onTap,
   );
@@ -431,7 +430,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
               tooltip: c.visible ? tr('Hide on chart') : tr('Show on chart'),
               onPressed: () => engine.toggleCurveVisibility(c.id),
               icon: Icon(
-                c.visible ? Icons.visibility_rounded : Icons.visibility_off_outlined,
+                c.visible ? Icons.visibility_sharp : Icons.visibility_off_outlined,
                 color: c.visible ? c.color : t.textMuted,
               ),
             ),

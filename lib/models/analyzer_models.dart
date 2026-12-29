@@ -4,13 +4,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 enum AnalyzerMode {
-  rta('RTA', Icons.show_chart_rounded),
-  spectrogram('Waterfall', Icons.waves_rounded),
-  scope('Scope', Icons.ssid_chart_rounded),
-  sweep('Sweep', Icons.graphic_eq_rounded),
-  impulse('Impulse', Icons.timeline_rounded),
-  meter('Meter', Icons.speed_rounded),
-  lab('Lab', Icons.science_rounded);
+  rta('RTA', Icons.show_chart_sharp),
+  spectrogram('Waterfall', Icons.waves_sharp),
+  scope('Scope', Icons.ssid_chart_sharp),
+  sweep('Sweep', Icons.graphic_eq_sharp),
+  impulse('Impulse', Icons.timeline_sharp),
+  meter('Meter', Icons.speed_sharp),
+  lab('Lab', Icons.science_sharp);
 
   const AnalyzerMode(this.label, this.icon);
   final String label;

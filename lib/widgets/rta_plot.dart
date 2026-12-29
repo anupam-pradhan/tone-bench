@@ -241,20 +241,20 @@ class _RtaPlotState extends State<RtaPlot> {
                   bottom: 32,
                   child: Material(
                     color: widget.theme.surfaceElevated.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(3),
                     child: InkWell(
                       onTap: _resetZoom,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(3),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(3),
                           border: Border.all(color: widget.theme.border),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.zoom_out_map_rounded, size: 13, color: widget.theme.primary),
+                            Icon(Icons.zoom_out_map_sharp, size: 13, color: widget.theme.primary),
                             const SizedBox(width: 4),
                             Text(
                               tr('Reset zoom'),
@@ -301,7 +301,7 @@ class _RtaPlotState extends State<RtaPlot> {
       }
     }
     if (widget.diffCurveAId != null && widget.diffCurveBId != null) {
-      items.add((tr('Difference'), const Color(0xFFF43F5E)));
+      items.add((tr('Difference'), widget.theme.textPrimary));
     }
     if (widget.unreliableCurve != null && _hasShading(widget.unreliableCurve!)) {
       items.add((tr('Uncertain'), widget.theme.warning));
@@ -358,11 +358,7 @@ class _RtaPlotState extends State<RtaPlot> {
             fit: BoxFit.scaleDown,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(
-                color: widget.theme.surface.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: widget.theme.border.withValues(alpha: 0.8)),
-              ),
+              decoration: BoxDecoration(color: widget.theme.surface.withValues(alpha: 0.78)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -796,21 +792,10 @@ class _RtaPainter extends CustomPainter {
     final centers = DspEngine.thirdOctaveCenters;
     final edgeRatio = math.pow(2.0, 1.0 / 6.0).toDouble();
 
-    final barGrad = LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: [
-        theme.primary.withValues(alpha: 0.16),
-        theme.primary.withValues(alpha: 0.58),
-        theme.secondary.withValues(alpha: 0.85),
-      ],
-      stops: const [0.0, 0.72, 1.0],
-    ).createShader(plot);
-    final barPaint = Paint()..shader = barGrad;
+    final barPaint = Paint()..color = theme.primary.withValues(alpha: 0.78);
     final peakCapPaint = Paint()
       ..color = theme.peakLine
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 2.0;
 
     for (int i = 0; i < centers.length; i++) {
       final fc = centers[i];
@@ -823,11 +808,7 @@ class _RtaPainter extends CustomPainter {
       if (right <= left) continue;
 
       final y = _dbToY(liveBands[i], plot).clamp(plot.top, plot.bottom);
-      final rect = RRect.fromRectAndCorners(
-        Rect.fromLTRB(left, y, right, plot.bottom),
-        topLeft: const Radius.circular(3),
-        topRight: const Radius.circular(3),
-      );
+      final rect = RRect.fromRectAndCorners(Rect.fromLTRB(left, y, right, plot.bottom));
       canvas.drawRRect(rect, barPaint);
 
       if (peakBands != null) {
@@ -876,16 +857,7 @@ class _RtaPainter extends CustomPainter {
       fillPath
         ..lineTo(plot.right, plot.bottom)
         ..close();
-      final grad = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          theme.fastLine.withValues(alpha: 0.28),
-          theme.fastLine.withValues(alpha: 0.08),
-          theme.fastLine.withValues(alpha: 0.01),
-        ],
-      ).createShader(plot);
-      canvas.drawPath(fillPath, Paint()..shader = grad);
+      canvas.drawPath(fillPath, Paint()..color = theme.fastLine.withValues(alpha: 0.10));
     }
 
     canvas.drawPath(path, strokePaint);
@@ -940,7 +912,7 @@ class _RtaPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = const Color(0xFFF43F5E)
+        ..color = theme.textPrimary
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.9,
     );
@@ -1031,8 +1003,8 @@ class _RtaPainter extends CustomPainter {
       text: TextSpan(
         text: label,
         style: AppThemes.monoStyle.copyWith(
-          color: theme.isDark ? const Color(0xFF0A0D12) : Colors.white,
-          fontSize: 11,
+          color: theme.background,
+          fontSize: 12.5,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -1048,9 +1020,9 @@ class _RtaPainter extends CustomPainter {
 
     final rr = RRect.fromRectAndRadius(
       Rect.fromLTWH(bx, by, rectW, rectH),
-      const Radius.circular(6),
+      const Radius.circular(1),
     );
-    canvas.drawRRect(rr, Paint()..color = theme.secondary);
+    canvas.drawRRect(rr, Paint()..color = theme.textPrimary);
     tp.paint(canvas, Offset(bx + 5, by + 2.5));
   }
 

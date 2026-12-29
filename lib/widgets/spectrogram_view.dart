@@ -48,20 +48,25 @@ class _SpectrogramViewState extends State<SpectrogramView> {
   double _startZoomX = 1.0;
   double _startZoomY = 1.0;
 
+  /// The red theme always gets a red waterfall, whatever colours are chosen.
+  SpectrogramColormap get _colormap => widget.theme.id == 'night'
+      ? SpectrogramColormap.red
+      : SpectrogramColormap.byId(widget.settings.colormapId);
+
   @override
   void initState() {
     super.initState();
-    _lastColormapId = widget.settings.colormapId;
-    _lut = SpectrogramColormap.byId(_lastColormapId).buildRgbaLut();
+    _lastColormapId = _colormap.id;
+    _lut = _colormap.buildRgbaLut();
     _scheduleDecode();
   }
 
   @override
   void didUpdateWidget(covariant SpectrogramView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.settings.colormapId != _lastColormapId) {
-      _lastColormapId = widget.settings.colormapId;
-      _lut = SpectrogramColormap.byId(_lastColormapId).buildRgbaLut();
+    if (_colormap.id != _lastColormapId) {
+      _lastColormapId = _colormap.id;
+      _lut = _colormap.buildRgbaLut();
       _lastDecodedRevision = -1;
     }
     if (widget.revision != _lastDecodedRevision) {
@@ -133,7 +138,7 @@ class _SpectrogramViewState extends State<SpectrogramView> {
 
   @override
   Widget build(BuildContext context) {
-    final colormap = SpectrogramColormap.byId(widget.settings.colormapId);
+    final colormap = _colormap;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -376,7 +381,7 @@ class _SpectrogramPainter extends CustomPainter {
       if (bx + bw > plot.right - 4) bx = cx - bw - 8;
       final rr = RRect.fromRectAndRadius(
         Rect.fromLTWH(bx, plot.top + 8, bw, bh),
-        const Radius.circular(8),
+        const Radius.circular(2),
       );
       canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.94));
       canvas.drawRRect(

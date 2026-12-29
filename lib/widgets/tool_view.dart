@@ -24,11 +24,11 @@ enum LabTool {
     'Find the bass tones your room exaggerates',
     Icons.meeting_room_outlined,
   ),
-  rpm('Engine and fan speed', 'Estimate RPM from the sound', Icons.cyclone_rounded),
-  distortion('Distortion', 'See overtones a speaker adds to a test tone', Icons.blur_on_rounded),
+  rpm('Engine and fan speed', 'Estimate RPM from the sound', Icons.cyclone_sharp),
+  distortion('Distortion', 'See overtones a speaker adds to a test tone', Icons.blur_on_sharp),
   bands('31 bands', 'Read the level of each third of an octave', Icons.table_rows_outlined),
-  noiseLog('Noise log', 'Record loudness over time', Icons.history_rounded),
-  autoEq('Automatic EQ', 'Turn a sweep into filter settings', Icons.auto_fix_high_rounded),
+  noiseLog('Noise log', 'Record loudness over time', Icons.history_sharp),
+  autoEq('Automatic EQ', 'Turn a sweep into filter settings', Icons.auto_fix_high_sharp),
   audioFile('Audio file', 'Check a recording or a song', Icons.audio_file_outlined);
 
   const LabTool(this.title, this.description, this.icon);
@@ -416,7 +416,7 @@ class _LevelRow extends StatelessWidget {
           Expanded(
             child: ExcludeSemantics(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(2),
                 child: LinearProgressIndicator(
                   value: fraction.clamp(0.0, 1.0),
                   minHeight: 12,
@@ -482,7 +482,7 @@ class _NoiseLog extends StatelessWidget {
                   height: 50,
                   child: FilledButton.icon(
                     onPressed: on ? logger.stopAndSave : logger.startSession,
-                    icon: Icon(on ? Icons.stop_rounded : Icons.fiber_manual_record_rounded),
+                    icon: Icon(on ? Icons.stop_sharp : Icons.fiber_manual_record_sharp),
                     label: Text(on ? tr('Stop and save') : tr('Start noise log')),
                   ),
                 ),
@@ -525,12 +525,12 @@ class _NoiseLog extends StatelessWidget {
                     IconButton(
                       tooltip: tr('Share values (CSV)'),
                       onPressed: () => _share(context, logger.exportSessionCsv(s)),
-                      icon: Icon(Icons.ios_share_rounded, color: t.primary),
+                      icon: Icon(Icons.ios_share_sharp, color: t.primary),
                     ),
                     IconButton(
                       tooltip: tr('Delete'),
                       onPressed: () => logger.deleteSession(s.id),
-                      icon: Icon(Icons.delete_outline_rounded, color: t.textSecondary),
+                      icon: Icon(Icons.delete_outline_sharp, color: t.textSecondary),
                     ),
                   ],
                 ),
@@ -587,7 +587,6 @@ class _AutoEq extends StatelessWidget {
     if (curve == null) {
       return EmptyState(
         theme: t,
-        icon: Icons.speaker_rounded,
         title: tr('Measure your room first'),
         message: tr('Play a sweep in Room, then come back here.'),
       );
@@ -664,7 +663,7 @@ class _AutoEq extends StatelessWidget {
             children: [
               AppChip(
                 theme: t,
-                icon: Icons.copy_rounded,
+                icon: Icons.copy_sharp,
                 label: tr('Copy'),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: text));
@@ -673,7 +672,7 @@ class _AutoEq extends StatelessWidget {
               ),
               AppChip(
                 theme: t,
-                icon: Icons.ios_share_rounded,
+                icon: Icons.ios_share_sharp,
                 label: tr('Share for Equalizer APO'),
                 onTap: () => _share(
                   context,
@@ -686,7 +685,7 @@ class _AutoEq extends StatelessWidget {
               ),
               AppChip(
                 theme: t,
-                icon: Icons.waves_rounded,
+                icon: Icons.waves_sharp,
                 label: tr('Share for convolution players'),
                 onTap: () => _shareConvolution(context, bands),
               ),
@@ -768,7 +767,7 @@ class _AudioFileState extends State<_AudioFile> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.folder_open_rounded),
+                : const Icon(Icons.folder_open_sharp),
             label: Text(clip == null ? tr('Choose a file') : tr('Choose another file')),
           ),
         ),
@@ -816,7 +815,7 @@ class _AudioFileState extends State<_AudioFile> {
             height: 50,
             child: OutlinedButton.icon(
               onPressed: _replay,
-              icon: const Icon(Icons.play_arrow_rounded),
+              icon: const Icon(Icons.play_arrow_sharp),
               label: Text(tr('Play it on the live charts')),
             ),
           ),
@@ -831,7 +830,7 @@ class _AudioFileState extends State<_AudioFile> {
     return Semantics(
       label: tr('Average spectrum'),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(2),
         child: CustomPaint(
           size: Size(double.infinity, math.min(240, MediaQuery.sizeOf(context).width * 0.6)),
           painter: ResponseChartPainter(

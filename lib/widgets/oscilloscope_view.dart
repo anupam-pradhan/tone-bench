@@ -243,15 +243,6 @@ class _ScopePainter extends CustomPainter {
       idx++;
     }
 
-    // Phosphor glow under-trace
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = theme.primary.withValues(alpha: 0.25)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5.0
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
     canvas.drawPath(
       path,
       Paint()

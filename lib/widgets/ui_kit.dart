@@ -5,7 +5,7 @@ import 'package:tonebench/widgets/motion.dart';
 
 /// Shared building blocks, so every screen has the same spacing and touch sizes.
 
-Color onAccent(StudioThemePreset t) => t.isDark ? const Color(0xFF0C100F) : Colors.white;
+Color onAccent(StudioThemePreset t) => t.isDark ? const Color(0xFF17181A) : Colors.white;
 
 class AppCard extends StatelessWidget {
   const AppCard({
@@ -28,8 +28,8 @@ class AppCard extends StatelessWidget {
     return Material(
       color: theme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: accent?.withValues(alpha: 0.6) ?? theme.border),
+        borderRadius: BorderRadius.circular(3),
+        side: accent == null ? BorderSide.none : BorderSide(color: accent!, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -99,7 +99,7 @@ class ChoiceRow<T> extends StatelessWidget {
       return Row(
         children: [
           for (int i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
+            if (i > 0) const SizedBox(width: 1),
             Expanded(child: children[i]),
           ],
         ],
@@ -136,8 +136,9 @@ class AppChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = color ?? theme.primary;
-    final fg = selected ? accent : theme.textSecondary;
+    // A chosen button is inverted. Colour is kept for what is measured.
+    final accent = color ?? theme.textPrimary;
+    final fg = selected ? theme.background : theme.textPrimary;
     return Semantics(
       button: true,
       selected: selected,
@@ -147,7 +148,7 @@ class AppChip extends StatelessWidget {
         enabled: onTap != null,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(3),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Center(
@@ -159,9 +160,8 @@ class AppChip extends StatelessWidget {
                 width: expand ? double.infinity : null,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: selected ? accent.withValues(alpha: 0.14) : theme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: selected ? accent : theme.border),
+                  color: selected ? accent : theme.surfaceElevated,
+                  borderRadius: BorderRadius.circular(expand ? 0 : 3),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -179,7 +179,7 @@ class AppChip extends StatelessWidget {
                         style: TextStyle(
                           color: fg,
                           fontSize: 13,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -220,7 +220,7 @@ class ValueTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tap = onTap ?? (help == null ? null : () => showHelp(context, theme, label, help!));
-    final icon = actionIcon ?? (help == null ? null : Icons.info_outline_rounded);
+    final icon = actionIcon;
     return Semantics(
       button: tap != null,
       label: '$label, $value',
@@ -228,9 +228,7 @@ class ValueTile extends StatelessWidget {
       excludeSemantics: true,
       onTap: tap,
       child: Material(
-        color: theme.surfaceElevated,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: tap,
           child: ConstrainedBox(
@@ -250,7 +248,14 @@ class ValueTile extends StatelessWidget {
                           child: Text(
                             label,
                             maxLines: 1,
-                            style: TextStyle(color: theme.textSecondary, fontSize: 12),
+                            style: TextStyle(
+                              color: theme.textSecondary,
+                              fontSize: 13,
+                              // A dotted line marks names that can be explained.
+                              decoration: help == null ? null : TextDecoration.underline,
+                              decorationStyle: TextDecorationStyle.dotted,
+                              decorationColor: theme.textMuted,
+                            ),
                           ),
                         ),
                       ),
@@ -269,8 +274,8 @@ class ValueTile extends StatelessWidget {
                       maxLines: 1,
                       style: AppThemes.monoStyle.copyWith(
                         color: color ?? theme.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -301,7 +306,12 @@ class TileGrid extends StatelessWidget {
             child: Row(
               children: [
                 for (int j = i; j < i + columns; j++) ...[
-                  if (j > i) const SizedBox(width: 8),
+                  if (j > i)
+                    Container(
+                      width: 1,
+                      height: 36,
+                      color: DividerTheme.of(context).color ?? Theme.of(context).dividerColor,
+                    ),
                   Expanded(child: j < children.length ? children[j] : const SizedBox.shrink()),
                 ],
               ],
@@ -341,7 +351,10 @@ class NoticeBar extends StatelessWidget {
         rise: -8,
         child: Container(
           width: double.infinity,
-          color: Color.alphaBlend(color.withValues(alpha: 0.14), theme.surface),
+          decoration: BoxDecoration(
+            color: theme.surfaceElevated,
+            border: Border(left: BorderSide(color: color, width: 4)),
+          ),
           padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
           child: Row(
             children: [
@@ -369,7 +382,7 @@ class NoticeBar extends StatelessWidget {
                 IconButton(
                   tooltip: tr('Close'),
                   onPressed: onClose,
-                  icon: Icon(Icons.close_rounded, size: 18, color: theme.textSecondary),
+                  icon: Icon(Icons.close_sharp, size: 18, color: theme.textSecondary),
                 ),
             ],
           ),
@@ -383,39 +396,35 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.theme,
-    required this.icon,
     required this.title,
     required this.message,
     this.action,
   });
 
   final StudioThemePreset theme;
-  final IconData icon;
   final String title;
   final String message;
   final Widget? action;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return Align(
+      alignment: Alignment.topLeft,
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 40, color: theme.primary),
-            const SizedBox(height: 14),
             Text(
               title,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: theme.textPrimary, fontSize: 17, fontWeight: FontWeight.w700),
+              style: TextStyle(color: theme.textPrimary, fontSize: 20, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 340),
               child: Text(
                 message,
-                textAlign: TextAlign.center,
                 style: TextStyle(color: theme.textSecondary, fontSize: 14, height: 1.4),
               ),
             ),
@@ -429,44 +438,38 @@ class EmptyState extends StatelessWidget {
 
 /// The app mark: three level bars standing on a bench.
 class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, required this.theme, this.size = 32});
-  final StudioThemePreset theme;
+  const BrandMark({super.key, this.size = 32});
   final double size;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size.square(size),
-      painter: _BrandPainter(theme.primary, theme.secondary, theme.surfaceElevated),
-    ),
+    child: CustomPaint(size: Size.square(size), painter: const _BrandPainter()),
   );
 }
 
 class _BrandPainter extends CustomPainter {
-  _BrandPainter(this.bars, this.bench, this.tile);
-  final Color bars;
-  final Color bench;
-  final Color tile;
+  const _BrandPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
     final u = size.width / 32;
-    RRect box(double l, double t, double w, double h, double r) =>
-        RRect.fromRectAndRadius(Rect.fromLTWH(l * u, t * u, w * u, h * u), Radius.circular(r * u));
-    canvas.drawRRect(box(0, 0, 32, 32, 9), Paint()..color = tile);
-    final bar = Paint()..color = bars;
-    canvas.drawRRect(box(8, 13, 4, 6, 2), bar);
-    canvas.drawRRect(box(14, 6, 4, 13, 2), bar);
-    canvas.drawRRect(box(20, 10, 4, 9, 2), bar);
-    final wood = Paint()..color = bench;
-    canvas.drawRRect(box(5, 21, 22, 3, 1.5), wood);
-    canvas.drawRRect(box(8, 23, 2.6, 4, 1), wood);
-    canvas.drawRRect(box(21.4, 23, 2.6, 4, 1), wood);
+    void box(double l, double t, double w, double h, Paint paint) =>
+        canvas.drawRect(Rect.fromLTWH(l * u, t * u, w * u, h * u), paint);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3 * u)),
+      Paint()..color = const Color(0xFFF2C230),
+    );
+    final ink = Paint()..color = const Color(0xFF17181A);
+    box(8, 13, 4, 7, ink);
+    box(14, 6, 4, 14, ink);
+    box(20, 10, 4, 10, ink);
+    box(5, 21.5, 22, 2.5, ink);
+    box(7, 24, 2.5, 3.5, ink);
+    box(22.5, 24, 2.5, 3.5, ink);
   }
 
   @override
-  bool shouldRepaint(_BrandPainter old) =>
-      old.bars != bars || old.bench != bench || old.tile != tile;
+  bool shouldRepaint(_BrandPainter old) => false;
 }
 
 void showHelp(BuildContext context, StudioThemePreset theme, String title, String text) {

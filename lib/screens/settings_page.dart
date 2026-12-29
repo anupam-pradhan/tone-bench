@@ -53,10 +53,10 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _CalibrationFileTile(engine: engine, theme: t),
                 ListTile(
-                  leading: Icon(Icons.speed_rounded, color: t.textSecondary),
+                  leading: Icon(Icons.speed_sharp, color: t.textSecondary),
                   title: Text(tr('Adjust loudness readings')),
                   subtitle: Text(tr('Match a sound level meter you trust')),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(Icons.chevron_right_sharp),
                   onTap: () => openPage(context, SplCalibrationPage(engine: engine, theme: t)),
                 ),
                 _switch(
@@ -102,9 +102,14 @@ class SettingsPage extends StatelessWidget {
                   tr('Colour theme'),
                   AppThemes.presets,
                   t,
-                  (p) => p.name,
+                  (p) => switch (p.id) {
+                    'paper' => tr('Light'),
+                    'phosphor' => tr('Green screen'),
+                    'night' => tr('Red for dark rooms'),
+                    _ => tr('Dark'),
+                  },
                   (p) => set(s.copyWith(themeId: p.id)),
-                  leading: (p) => _swatch([p.primary, p.secondary]),
+                  leading: (p) => _swatch([p.background, p.background, p.primary, p.primary]),
                 ),
                 _pick<SpectrogramColormap>(
                   context,
@@ -290,9 +295,9 @@ class SettingsPage extends StatelessWidget {
               SectionTitle(tr('Help and privacy'), theme: t),
               _group(t, [
                 ListTile(
-                  leading: Icon(Icons.help_outline_rounded, color: t.textSecondary),
+                  leading: Icon(Icons.help_outline_sharp, color: t.textSecondary),
                   title: Text(tr('How to use ToneBench')),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(Icons.chevron_right_sharp),
                   onTap: () => openPage(context, HelpPage(theme: t)),
                 ),
                 ListTile(
@@ -324,8 +329,13 @@ class SettingsPage extends StatelessWidget {
       data: ListTileThemeData(
         textColor: t.textPrimary,
         iconColor: t.textSecondary,
-        titleTextStyle: TextStyle(color: t.textPrimary, fontSize: 15),
-        subtitleTextStyle: TextStyle(color: t.textSecondary, fontSize: 13, height: 1.3),
+        titleTextStyle: TextStyle(fontFamily: 'Barlow', color: t.textPrimary, fontSize: 16),
+        subtitleTextStyle: TextStyle(
+          fontFamily: 'Barlow',
+          color: t.textSecondary,
+          fontSize: 14,
+          height: 1.3,
+        ),
       ),
       child: Column(
         children: [
@@ -342,7 +352,7 @@ class SettingsPage extends StatelessWidget {
     width: 34,
     height: 16,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(5),
+      borderRadius: BorderRadius.circular(2),
       gradient: LinearGradient(colors: colors),
     ),
   );
@@ -418,7 +428,7 @@ Widget _pick<T>(
 }) => ListTile(
   title: Text(title),
   subtitle: Text(label(selected)),
-  trailing: leading?.call(selected) ?? const Icon(Icons.unfold_more_rounded),
+  trailing: leading?.call(selected) ?? const Icon(Icons.unfold_more_sharp),
   onTap: () async {
     final choice = await chooseFrom<T>(
       context,
@@ -482,7 +492,7 @@ Future<T?> chooseFrom<T>(
                 ),
               ),
               selected: v == selected,
-              trailing: v == selected ? Icon(Icons.check_rounded, color: t.primary) : null,
+              trailing: v == selected ? Icon(Icons.check_sharp, color: t.primary) : null,
               onTap: () => Navigator.pop(ctx, v),
             ),
         ],
@@ -545,7 +555,7 @@ class _MicrophoneTileState extends State<_MicrophoneTile> {
     final chosen = widget.engine.settings.inputDeviceId;
     final active = _active;
     return ListTile(
-      leading: Icon(Icons.mic_rounded, color: widget.theme.textSecondary),
+      leading: Icon(Icons.mic_sharp, color: widget.theme.textSecondary),
       title: Text(tr('Microphone')),
       subtitle: Text(
         active == null
@@ -554,7 +564,7 @@ class _MicrophoneTileState extends State<_MicrophoneTile> {
                 'name': active == 'builtin' ? tr('phone microphone') : active,
               }),
       ),
-      trailing: const Icon(Icons.unfold_more_rounded),
+      trailing: const Icon(Icons.unfold_more_sharp),
       onTap: _choose,
     );
   }
@@ -595,17 +605,17 @@ class _CalibrationFileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cal = engine.calibration;
     return ListTile(
-      leading: Icon(Icons.tune_rounded, color: theme.textSecondary),
+      leading: Icon(Icons.tune_sharp, color: theme.textSecondary),
       title: Text(tr('Microphone correction file')),
       subtitle: Text(
         cal?.name ?? tr('Add the .txt or .cal file that came with your measurement microphone'),
       ),
       trailing: cal == null
-          ? const Icon(Icons.add_rounded)
+          ? const Icon(Icons.add_sharp)
           : IconButton(
               tooltip: tr('Remove'),
               onPressed: () => engine.importCalibration(null),
-              icon: const Icon(Icons.close_rounded),
+              icon: const Icon(Icons.close_sharp),
             ),
       onTap: () => _import(context),
     );
@@ -657,7 +667,7 @@ class SplCalibrationPage extends StatelessWidget {
                         style: AppThemes.monoStyle.copyWith(
                           color: t.primary,
                           fontSize: 48,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),

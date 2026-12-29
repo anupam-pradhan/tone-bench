@@ -245,12 +245,7 @@ class _ImpulsePainter extends CustomPainter {
         ..lineTo(plot.right, plot.bottom)
         ..close();
 
-      final grad = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [theme.secondary.withValues(alpha: 0.30), theme.secondary.withValues(alpha: 0.02)],
-      ).createShader(plot);
-      canvas.drawPath(fillPath, Paint()..shader = grad);
+      canvas.drawPath(fillPath, Paint()..color = theme.secondary.withValues(alpha: 0.12));
       canvas.drawPath(
         path,
         Paint()
@@ -311,7 +306,7 @@ class _ImpulsePainter extends CustomPainter {
         final by = (ry - tp.height - 10).clamp(plot.top + 4, plot.bottom - tp.height - 6);
         final rr = RRect.fromRectAndRadius(
           Rect.fromLTWH(bx - 4, by - 2, tp.width + 8, tp.height + 4),
-          const Radius.circular(5),
+          const Radius.circular(1),
         );
         canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.9));
         canvas.drawRRect(
@@ -389,7 +384,7 @@ class _ImpulsePainter extends CustomPainter {
       if (bx + bw > plot.right - 4) bx = cx - bw - 8;
       final rr = RRect.fromRectAndRadius(
         Rect.fromLTWH(bx, plot.top + 8, bw, tp.height + 8),
-        const Radius.circular(8),
+        const Radius.circular(1),
       );
       canvas.drawRRect(rr, Paint()..color = theme.surfaceElevated.withValues(alpha: 0.94));
       canvas.drawRRect(

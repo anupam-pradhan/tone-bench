@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -27,6 +28,11 @@ class _ToneBenchAppState extends State<ToneBenchApp> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks([
+        'Barlow',
+      ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    });
     WidgetsBinding.instance.addObserver(this);
     _engine.sessionLogger = _sessionLogger;
     _engine.initialize();

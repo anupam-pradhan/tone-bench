@@ -53,7 +53,7 @@ class ProPage extends StatelessWidget {
                 style: TextStyle(
                   color: t.textPrimary,
                   fontSize: 24,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   height: 1.2,
                 ),
               ),
@@ -66,8 +66,6 @@ class ProPage extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.check_rounded, color: t.primary, size: 22),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

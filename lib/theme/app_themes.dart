@@ -55,7 +55,7 @@ class StudioThemePreset {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: isDark ? const Color(0xFF061014) : Colors.white,
+      onPrimary: isDark ? const Color(0xFF17181A) : Colors.white,
       secondary: secondary,
       onSecondary: isDark ? const Color(0xFF140D04) : Colors.white,
       error: danger,
@@ -66,6 +66,7 @@ class StudioThemePreset {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Barlow',
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: background,
@@ -76,7 +77,7 @@ class StudioThemePreset {
         headlineMedium: TextStyle(
           color: textPrimary,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.6,
+          letterSpacing: -0.2,
         ),
         titleLarge: TextStyle(color: textPrimary, fontWeight: FontWeight.w700, letterSpacing: -0.3),
         titleMedium: TextStyle(
@@ -84,14 +85,10 @@ class StudioThemePreset {
           fontWeight: FontWeight.w600,
           letterSpacing: -0.1,
         ),
-        bodyMedium: TextStyle(color: textPrimary, fontSize: 14),
+        bodyLarge: TextStyle(color: textPrimary, fontSize: 16, letterSpacing: 0),
+        bodyMedium: TextStyle(color: textPrimary, fontSize: 14, letterSpacing: 0),
         bodySmall: TextStyle(color: textSecondary, fontSize: 12),
-        labelSmall: TextStyle(
-          color: textMuted,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-        ),
+        labelSmall: TextStyle(color: textMuted, fontSize: 11, fontWeight: FontWeight.w600),
       ),
       sliderTheme: SliderThemeData(
         activeTrackColor: primary,
@@ -99,12 +96,35 @@ class StudioThemePreset {
         thumbColor: primary,
         overlayColor: primary.withValues(alpha: 0.16),
         trackHeight: 3.0,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+        thumbShape: const FaderThumb(),
+        trackShape: const RectangularSliderTrackShape(),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: _square)),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: _square,
+          foregroundColor: textPrimary,
+          side: BorderSide(color: textMuted),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: _square, foregroundColor: textPrimary),
+      ),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: _square)),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surfaceElevated,
+        surfaceTintColor: Colors.transparent,
+        shape: _square,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: textPrimary,
+        contentTextStyle: TextStyle(fontFamily: 'Barlow', color: background, fontSize: 14),
+        shape: _square,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? (isDark ? const Color(0xFF061014) : Colors.white)
+              ? (isDark ? const Color(0xFF17181A) : Colors.white)
               : textSecondary,
         ),
         trackColor: WidgetStateProperty.resolveWith(
@@ -118,7 +138,7 @@ class StudioThemePreset {
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
           side: BorderSide(color: border),
         ),
       ),
@@ -126,10 +146,52 @@ class StudioThemePreset {
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(4),
           side: BorderSide(color: border),
         ),
       ),
+    );
+  }
+}
+
+const _square = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3)));
+
+/// A slider handle shaped like the fader on a mixing desk.
+class FaderThumb extends SliderComponentShape {
+  const FaderThumb();
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(12, 24);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: center, width: 12, height: 24),
+        const Radius.circular(2),
+      ),
+      Paint()..color = sliderTheme.thumbColor!,
+    );
+    canvas.drawLine(
+      center.translate(0, -7),
+      center.translate(0, 7),
+      Paint()
+        ..color = const Color(0x99000000)
+        ..strokeWidth = 1.5,
     );
   }
 }
@@ -140,176 +202,108 @@ class AppThemes {
   static const List<StudioThemePreset> presets = [
     StudioThemePreset(
       id: 'workbench',
-      name: 'Workbench',
+      name: 'Dark',
       brightness: Brightness.dark,
-      background: Color(0xFF101413),
-      surface: Color(0xFF181D1C),
-      surfaceElevated: Color(0xFF222928),
-      border: Color(0xFF34403D),
-      plotBackground: Color(0xFF0C100F),
-      gridMajor: Color(0xFF2A3532),
-      gridMinor: Color(0xFF182020),
-      textPrimary: Color(0xFFF2F5EE),
-      textSecondary: Color(0xFFB4C0BA),
-      textMuted: Color(0xFF8D9A95),
-      primary: Color(0xFFC5F04A),
-      secondary: Color(0xFFFF9466),
-      peakLine: Color(0xFFFF9466),
-      fastLine: Color(0xFFC5F04A),
-      slowLine: Color(0xFF6CCBFF),
-      danger: Color(0xFFFF6B6B),
-      warning: Color(0xFFFFC24B),
-      success: Color(0xFF5BE0A0),
+      background: Color(0xFF17181A),
+      surface: Color(0xFF1F2123),
+      surfaceElevated: Color(0xFF2A2C2F),
+      border: Color(0xFF3D4044),
+      plotBackground: Color(0xFF101113),
+      gridMajor: Color(0xFF34373B),
+      gridMinor: Color(0xFF202225),
+      textPrimary: Color(0xFFF1F1EF),
+      textSecondary: Color(0xFFBDBFC1),
+      textMuted: Color(0xFF9FA2A5),
+      primary: Color(0xFFF2C230),
+      secondary: Color(0xFFF0805E),
+      peakLine: Color(0xFFF0805E),
+      fastLine: Color(0xFFF2C230),
+      slowLine: Color(0xFF8FB4CE),
+      danger: Color(0xFFFF8A78),
+      warning: Color(0xFFF5A15A),
+      success: Color(0xFF9CC79A),
     ),
     StudioThemePreset(
-      id: 'obsidian_cyan',
-      name: 'Obsidian Cyan',
-      brightness: Brightness.dark,
-      background: Color(0xFF090C10),
-      surface: Color(0xFF10151C),
-      surfaceElevated: Color(0xFF171E28),
-      border: Color(0xFF232D3B),
-      plotBackground: Color(0xFF070A0E),
-      gridMajor: Color(0xFF223042),
-      gridMinor: Color(0xFF121A24),
-      textPrimary: Color(0xFFECF2F8),
-      textSecondary: Color(0xFF93A4B8),
-      textMuted: Color(0xFF79899C),
-      primary: Color(0xFF22D3EE),
-      secondary: Color(0xFFF59E0B),
-      peakLine: Color(0xFFF97316),
-      fastLine: Color(0xFF22D3EE),
-      slowLine: Color(0xFF34D399),
-      danger: Color(0xFFED5253),
-      warning: Color(0xFFF59E0B),
-      success: Color(0xFF10B981),
-    ),
-    StudioThemePreset(
-      id: 'graphite_amber',
-      name: 'Graphite Amber',
-      brightness: Brightness.dark,
-      background: Color(0xFF0D0D0F),
-      surface: Color(0xFF151518),
-      surfaceElevated: Color(0xFF1E1E22),
-      border: Color(0xFF2D2D34),
-      plotBackground: Color(0xFF09090B),
-      gridMajor: Color(0xFF2A2824),
-      gridMinor: Color(0xFF161513),
-      textPrimary: Color(0xFFF5F3EE),
-      textSecondary: Color(0xFFA8A29E),
-      textMuted: Color(0xFF8C8681),
-      primary: Color(0xFFF59E0B),
-      secondary: Color(0xFF38BDF8),
-      peakLine: Color(0xFFFB7185),
-      fastLine: Color(0xFFFBBF24),
-      slowLine: Color(0xFF38BDF8),
-      danger: Color(0xFFF54764),
-      warning: Color(0xFFF59E0B),
-      success: Color(0xFF22C55E),
-    ),
-    StudioThemePreset(
-      id: 'emerald_scope',
-      name: 'Emerald Lab',
-      brightness: Brightness.dark,
-      background: Color(0xFF070D0B),
-      surface: Color(0xFF0D1613),
-      surfaceElevated: Color(0xFF14211C),
-      border: Color(0xFF1F332B),
-      plotBackground: Color(0xFF050A08),
-      gridMajor: Color(0xFF19362B),
-      gridMinor: Color(0xFF0E1D17),
-      textPrimary: Color(0xFFE6F6EF),
-      textSecondary: Color(0xFF8BB8A4),
-      textMuted: Color(0xFF6C9182),
-      primary: Color(0xFF10B981),
-      secondary: Color(0xFF34D399),
-      peakLine: Color(0xFFFACC15),
-      fastLine: Color(0xFF34D399),
-      slowLine: Color(0xFF38BDF8),
-      danger: Color(0xFFED5352),
-      warning: Color(0xFFFACC15),
-      success: Color(0xFF10B981),
-    ),
-    StudioThemePreset(
-      id: 'midnight_cobalt',
-      name: 'Midnight Cobalt',
-      brightness: Brightness.dark,
-      background: Color(0xFF080B14),
-      surface: Color(0xFF0F1524),
-      surfaceElevated: Color(0xFF172036),
-      border: Color(0xFF263354),
-      plotBackground: Color(0xFF060911),
-      gridMajor: Color(0xFF1F2D4D),
-      gridMinor: Color(0xFF11192C),
-      textPrimary: Color(0xFFEDF2FF),
-      textSecondary: Color(0xFF91A4CC),
-      textMuted: Color(0xFF7B8CAE),
-      primary: Color(0xFF60A5FA),
-      secondary: Color(0xFF2DD4BF),
-      peakLine: Color(0xFFF472B6),
-      fastLine: Color(0xFF60A5FA),
-      slowLine: Color(0xFF2DD4BF),
-      danger: Color(0xFFFB7185),
-      warning: Color(0xFFFBBF24),
-      success: Color(0xFF34D399),
-    ),
-    StudioThemePreset(
-      id: 'aurora_violet',
-      name: 'Aurora Violet',
-      brightness: Brightness.dark,
-      background: Color(0xFF0B0912),
-      surface: Color(0xFF13101F),
-      surfaceElevated: Color(0xFF1D1830),
-      border: Color(0xFF2E2747),
-      plotBackground: Color(0xFF08060E),
-      gridMajor: Color(0xFF282040),
-      gridMinor: Color(0xFF151024),
-      textPrimary: Color(0xFFF3F0FF),
-      textSecondary: Color(0xFFA69BC7),
-      textMuted: Color(0xFF8C83A6),
-      primary: Color(0xFFA78BFA),
-      secondary: Color(0xFF22D3EE),
-      peakLine: Color(0xFFFB7185),
-      fastLine: Color(0xFFA78BFA),
-      slowLine: Color(0xFF22D3EE),
-      danger: Color(0xFFFB7185),
-      warning: Color(0xFFFBBF24),
-      success: Color(0xFF34D399),
-    ),
-    StudioThemePreset(
-      id: 'precision_light',
-      name: 'Precision Light',
+      id: 'paper',
+      name: 'Light',
       brightness: Brightness.light,
-      background: Color(0xFFF4F6F9),
-      surface: Color(0xFFFFFFFF),
-      surfaceElevated: Color(0xFFECEFF4),
-      border: Color(0xFFD4DCE6),
-      plotBackground: Color(0xFFFAFBFD),
-      gridMajor: Color(0xFFCFD8E4),
-      gridMinor: Color(0xFFE9EEF5),
-      textPrimary: Color(0xFF0F172A),
-      textSecondary: Color(0xFF475569),
-      textMuted: Color(0xFF616B7E),
-      primary: Color(0xFF076EA8),
-      secondary: Color(0xFF9D5914),
-      peakLine: Color(0xFFDC2626),
-      fastLine: Color(0xFF0284C7),
-      slowLine: Color(0xFF059669),
-      danger: Color(0xFFCB2428),
-      warning: Color(0xFF9D5914),
-      success: Color(0xFF0B7758),
+      background: Color(0xFFE3E5E6),
+      surface: Color(0xFFEFF0F0),
+      surfaceElevated: Color(0xFFD5D9DB),
+      border: Color(0xFFB4B8BB),
+      plotBackground: Color(0xFFFCFCF8),
+      gridMajor: Color(0xFFB9CDBD),
+      gridMinor: Color(0xFFE2EBE2),
+      textPrimary: Color(0xFF17191B),
+      textSecondary: Color(0xFF43484C),
+      textMuted: Color(0xFF555B60),
+      primary: Color(0xFF1B3F94),
+      secondary: Color(0xFFA33A1C),
+      peakLine: Color(0xFFB8321C),
+      fastLine: Color(0xFF1B3F94),
+      slowLine: Color(0xFF4F7F5B),
+      danger: Color(0xFFA8201A),
+      warning: Color(0xFF8A4300),
+      success: Color(0xFF1F6136),
+    ),
+    StudioThemePreset(
+      id: 'phosphor',
+      name: 'Green screen',
+      brightness: Brightness.dark,
+      background: Color(0xFF121512),
+      surface: Color(0xFF191D19),
+      surfaceElevated: Color(0xFF232923),
+      border: Color(0xFF384238),
+      plotBackground: Color(0xFF0B0E0B),
+      gridMajor: Color(0xFF2A3A2B),
+      gridMinor: Color(0xFF172018),
+      textPrimary: Color(0xFFE4EFE3),
+      textSecondary: Color(0xFFAFC2AE),
+      textMuted: Color(0xFF93A892),
+      primary: Color(0xFF7FDB86),
+      secondary: Color(0xFFD9D26A),
+      peakLine: Color(0xFFD9D26A),
+      fastLine: Color(0xFF7FDB86),
+      slowLine: Color(0xFF6FA9A0),
+      danger: Color(0xFFFF8F7C),
+      warning: Color(0xFFF0B25C),
+      success: Color(0xFF7FDB86),
+    ),
+    StudioThemePreset(
+      id: 'night',
+      name: 'Red for dark rooms',
+      brightness: Brightness.dark,
+      background: Color(0xFF100707),
+      surface: Color(0xFF180B0B),
+      surfaceElevated: Color(0xFF210F0F),
+      border: Color(0xFF4A2020),
+      plotBackground: Color(0xFF0A0404),
+      gridMajor: Color(0xFF3A1818),
+      gridMinor: Color(0xFF220E0E),
+      textPrimary: Color(0xFFFF9C8F),
+      textSecondary: Color(0xFFE9806F),
+      textMuted: Color(0xFFD6705F),
+      primary: Color(0xFFFF6B57),
+      secondary: Color(0xFFFFB3A6),
+      peakLine: Color(0xFFFFB3A6),
+      fastLine: Color(0xFFFF6B57),
+      slowLine: Color(0xFFB4493B),
+      danger: Color(0xFFFFC2B8),
+      warning: Color(0xFFFF9C8F),
+      success: Color(0xFFFF9C8F),
     ),
   ];
 
+  /// Mid tones that stay readable on both the dark and the light chart.
   static const List<int> curvePalette = [
-    0xFF22D3EE, // cyan
-    0xFFF59E0B, // amber
-    0xFF34D399, // emerald
-    0xFFF472B6, // pink
-    0xFF60A5FA, // blue
-    0xFFFB7185, // rose
-    0xFFA78BFA, // violet
-    0xFFFACC15, // yellow
+    0xFF3E9BD6, // blue
+    0xFFE0872E, // orange
+    0xFF3BAA6E, // green
+    0xFFC563A6, // magenta
+    0xFFD8504A, // red
+    0xFF8C7BE0, // violet
+    0xFFB0922A, // ochre
+    0xFF5C9EA6, // teal
   ];
 
   static StudioThemePreset byId(String id) {
@@ -317,7 +311,8 @@ class AppThemes {
   }
 
   static const TextStyle monoStyle = TextStyle(
-    fontFamily: 'monospace',
+    fontFamily: 'Barlow Semi Condensed',
+    fontWeight: FontWeight.w500,
     fontFeatures: [FontFeature.tabularFigures()],
   );
 }
@@ -347,6 +342,13 @@ class SpectrogramColormap {
     }
     return lut;
   }
+
+  /// Used with the red theme, so the waterfall does not light up a dark room.
+  static const red = SpectrogramColormap(
+    id: 'red',
+    name: 'Red',
+    stops: [Color(0xFF0A0404), Color(0xFF5A1712), Color(0xFFD9503F), Color(0xFFFFB3A6)],
+  );
 
   static const List<SpectrogramColormap> all = [
     SpectrogramColormap(

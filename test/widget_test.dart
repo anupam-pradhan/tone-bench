@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tonebench/dsp/acoustics_lab.dart';
 import 'package:tonebench/dsp/peq_optimizer.dart';
 import 'package:tonebench/dsp/signal_generator.dart';

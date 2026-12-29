@@ -105,7 +105,7 @@ class GeneratorPanel extends StatelessWidget {
                     IconButton.filledTonal(
                       tooltip: tr('Lower by 1 Hz'),
                       onPressed: () => engine.setGeneratorConfig(frequencyHz: freq - 1),
-                      icon: const Icon(Icons.remove_rounded),
+                      icon: const Icon(Icons.remove_sharp),
                     ),
                     Expanded(
                       child: Column(
@@ -118,7 +118,7 @@ class GeneratorPanel extends StatelessWidget {
                               style: AppThemes.monoStyle.copyWith(
                                 color: t.textPrimary,
                                 fontSize: 32,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -132,7 +132,7 @@ class GeneratorPanel extends StatelessWidget {
                     IconButton.filledTonal(
                       tooltip: tr('Raise by 1 Hz'),
                       onPressed: () => engine.setGeneratorConfig(frequencyHz: freq + 1),
-                      icon: const Icon(Icons.add_rounded),
+                      icon: const Icon(Icons.add_sharp),
                     ),
                   ],
                 ),
@@ -157,7 +157,7 @@ class GeneratorPanel extends StatelessWidget {
                     if (!engine.isDemoActive && !playing && heard >= 20)
                       AppChip(
                         theme: t,
-                        icon: Icons.hearing_rounded,
+                        icon: Icons.hearing_sharp,
                         label: tr('Match what I hear'),
                         onTap: () => engine.setGeneratorConfig(frequencyHz: heard),
                       ),
@@ -225,7 +225,7 @@ class GeneratorPanel extends StatelessWidget {
                 backgroundColor: playing ? t.secondary : t.primary,
                 foregroundColor: onAccent(t),
               ),
-              icon: Icon(playing ? Icons.stop_rounded : Icons.play_arrow_rounded),
+              icon: Icon(playing ? Icons.stop_sharp : Icons.play_arrow_sharp),
               label: Text(
                 playing ? tr('Stop') : tr('Play'),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),

@@ -39,7 +39,7 @@ class ToolsPanel extends StatelessWidget {
               builder: (_, _) => engine.isDemoActive && tool.usesLiveSound
                   ? NoticeBar(
                       theme: theme,
-                      icon: Icons.mic_off_rounded,
+                      icon: Icons.mic_off_sharp,
                       text: tr('Demo sound. Not real readings.'),
                       color: theme.warning,
                     )
@@ -62,61 +62,60 @@ class ToolsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = theme;
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.only(bottom: 16),
       itemCount: LabTool.values.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => Divider(height: 1, color: t.border),
       itemBuilder: (context, i) {
         final tool = LabTool.values[i];
         final locked = tool.needsPro && !billing.isPro;
         return Appear(
           order: i,
-          child: AppCard(
-            theme: t,
+          rise: 0,
+          child: InkWell(
             onTap: () => _open(context, tool),
-            child: Row(
-              children: [
-                Icon(tool.icon, color: t.primary, size: 28),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        tr(tool.title),
-                        style: TextStyle(
-                          color: t.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(tool.title),
+                          style: TextStyle(
+                            color: t.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tr(tool.description),
-                        style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.3),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(tool.description),
+                          style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.3),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (locked)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_outline_rounded, size: 17, color: t.secondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        tr('Pro'),
-                        style: TextStyle(
-                          color: t.secondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                  const SizedBox(width: 8),
+                  if (locked)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tr('Pro'),
+                          style: TextStyle(
+                            color: t.secondary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                    ],
-                  )
-                else
-                  Icon(Icons.chevron_right_rounded, color: t.textSecondary),
-              ],
+                      ],
+                    )
+                  else
+                    Icon(Icons.chevron_right_sharp, color: t.textSecondary),
+                ],
+              ),
             ),
           ),
         );

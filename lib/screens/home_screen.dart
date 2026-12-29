@@ -25,11 +25,11 @@ import 'package:tonebench/widgets/ui_kit.dart';
 import 'package:tonebench/widgets/motion.dart';
 
 enum HomeTab {
-  sound('Sound', Icons.graphic_eq_rounded),
-  room('Room', Icons.speaker_rounded),
-  meter('Meter', Icons.speed_rounded),
-  generator('Generator', Icons.volume_up_rounded),
-  tools('Tools', Icons.handyman_rounded);
+  sound('Sound', Icons.graphic_eq_sharp),
+  room('Room', Icons.speaker_sharp),
+  meter('Meter', Icons.speed_sharp),
+  generator('Generator', Icons.volume_up_sharp),
+  tools('Tools', Icons.handyman_sharp);
 
   const HomeTab(this.label, this.icon);
   final String label;
@@ -139,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!engine.initialized) {
           return Scaffold(
             backgroundColor: t.background,
-            body: Center(child: BrandMark(theme: t, size: 72)),
+            body: Center(child: BrandMark(size: 72)),
           );
         }
         if (!settings.hasSeenOnboarding) {
@@ -189,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       backgroundColor: t.surfaceElevated,
                                       foregroundColor: t.textPrimary,
                                     ),
-                                    icon: const Icon(Icons.fullscreen_exit_rounded),
+                                    icon: const Icon(Icons.fullscreen_exit_sharp),
                                   ),
                                 ),
                             ],
@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
           };
     return NoticeBar(
       theme: t,
-      icon: Icons.mic_off_rounded,
+      icon: Icons.mic_off_sharp,
       text: text,
       color: t.warning,
       actionLabel: tr('Use mic'),
@@ -235,60 +235,54 @@ class _HomeScreenState extends State<HomeScreen> {
         : (engine.isDemoActive ? (tr('Demo'), t.warning) : (tr('Listening'), t.success));
     return Container(
       color: t.surface,
-      padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
       child: Row(
         children: [
-          BrandMark(theme: t),
-          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  'ToneBench',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                  ),
-                ),
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        status,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: t.textSecondary, fontSize: 12),
+                Flexible(
+                  flex: 3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'ToneBench',
+                      style: TextStyle(
+                        color: t.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(width: 7, height: 7, color: color),
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    status,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.textSecondary, fontSize: 14),
+                  ),
                 ),
               ],
             ),
           ),
-          TextButton.icon(
-            onPressed: _openPro,
-            icon: Icon(billing.isPro ? Icons.verified_rounded : Icons.star_rounded, size: 17),
-            label: Text(billing.isPro ? tr('Pro') : tr('Get Pro')),
-            style: TextButton.styleFrom(
-              foregroundColor: billing.isPro ? t.success : t.secondary,
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          if (!billing.isPro)
+            TextButton(
+              onPressed: _openPro,
+              child: Text(
+                tr('Get Pro'),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
             ),
-          ),
           IconButton(
             tooltip: tr('Settings'),
             onPressed: _openSettings,
-            icon: Icon(Icons.settings_rounded, color: t.textSecondary, size: 23),
+            icon: Icon(Icons.settings_sharp, color: t.textSecondary, size: 23),
           ),
         ],
       ),
@@ -435,14 +429,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final buttons = <Widget>[
       AppChip(
         theme: t,
-        icon: Icons.fullscreen_rounded,
+        icon: Icons.fullscreen_sharp,
         label: tr('Full screen'),
         onTap: () => setState(() => _fullChart = true),
       ),
       if (_view != SoundView.scope)
         AppChip(
           theme: t,
-          icon: Icons.touch_app_rounded,
+          icon: Icons.touch_app_sharp,
           label: tr('Read values'),
           selected: _cursorMode,
           onTap: () => setState(() => _cursorMode = !_cursorMode),
@@ -459,7 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         _menuChip<RtaDisplayStyle>(
           t,
-          icon: Icons.bar_chart_rounded,
+          icon: Icons.bar_chart_sharp,
           title: tr('Style'),
           values: RtaDisplayStyle.values,
           selected: s.rtaDisplayStyle,
@@ -468,7 +462,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         _menuChip<PeakHoldMode>(
           t,
-          icon: Icons.vertical_align_top_rounded,
+          icon: Icons.vertical_align_top_sharp,
           title: tr('Peaks'),
           values: PeakHoldMode.values,
           selected: s.peakHoldMode,
@@ -478,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (s.peakHoldMode != PeakHoldMode.off)
           AppChip(
             theme: t,
-            icon: Icons.refresh_rounded,
+            icon: Icons.refresh_sharp,
             label: tr('Reset peaks'),
             onTap: engine.resetPeakHold,
           ),
@@ -486,14 +480,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_view == SoundView.waterfall) ...[
         AppChip(
           theme: t,
-          icon: Icons.straighten_rounded,
+          icon: Icons.straighten_sharp,
           label: tr('Even Hz spacing'),
           selected: s.spectrogramLinear,
           onTap: () => engine.updateSettings(s.copyWith(spectrogramLinear: !s.spectrogramLinear)),
         ),
         AppChip(
           theme: t,
-          icon: Icons.clear_all_rounded,
+          icon: Icons.clear_all_sharp,
           label: tr('Clear'),
           onTap: engine.clearSpectrogram,
         ),
@@ -502,8 +496,8 @@ class _HomeScreenState extends State<HomeScreen> {
         AppChip(
           theme: t,
           icon: engine.isRecordingClip
-              ? Icons.stop_rounded
-              : (billing.isPro ? Icons.fiber_manual_record_rounded : Icons.lock_outline_rounded),
+              ? Icons.stop_sharp
+              : (billing.isPro ? Icons.fiber_manual_record_sharp : Icons.lock_outline_sharp),
           label: engine.isRecordingClip ? tr('Stop recording') : tr('Record'),
           selected: engine.isRecordingClip,
           color: t.danger,
@@ -511,7 +505,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       AppChip(
         theme: t,
-        icon: Icons.layers_rounded,
+        icon: Icons.layers_sharp,
         label: tr('Measurements'),
         onTap: _openMeasurements,
       ),
@@ -524,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
             PopupMenuItem(value: 'csv', child: Text(tr('Spectrum values (CSV)'))),
         ],
         child: IgnorePointer(
-          child: AppChip(theme: t, icon: Icons.ios_share_rounded, label: tr('Share'), onTap: () {}),
+          child: AppChip(theme: t, icon: Icons.ios_share_sharp, label: tr('Share'), onTap: () {}),
         ),
       ),
     ];
@@ -542,14 +536,14 @@ class _HomeScreenState extends State<HomeScreen> {
               engine.togglePause();
             },
             style: IconButton.styleFrom(
-              backgroundColor: engine.isPaused ? t.warning : t.primary,
-              foregroundColor: onAccent(t),
+              backgroundColor: engine.isPaused ? t.primary : t.surfaceElevated,
+              foregroundColor: engine.isPaused ? onAccent(t) : t.textPrimary,
             ),
             icon: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
               child: Icon(
-                engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                engine.isPaused ? Icons.play_arrow_sharp : Icons.pause_sharp,
                 key: ValueKey(engine.isPaused),
                 size: 22,
               ),
@@ -593,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _bottomNav(StudioThemePreset t) => NavigationBarTheme(
     data: NavigationBarThemeData(
       backgroundColor: t.surface,
-      indicatorColor: t.primary.withValues(alpha: 0.18),
+      indicatorColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
@@ -611,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ),
     child: NavigationBar(
-      height: 66,
+      height: 62,
       selectedIndex: _tab.index,
       onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
       destinations: [
@@ -634,7 +628,7 @@ class _HomeScreenState extends State<HomeScreen> {
     onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
     labelType: NavigationRailLabelType.all,
     scrollable: true,
-    indicatorColor: t.primary.withValues(alpha: 0.18),
+    indicatorColor: Colors.transparent,
     selectedIconTheme: IconThemeData(color: t.primary),
     unselectedIconTheme: IconThemeData(color: t.textSecondary),
     selectedLabelTextStyle: TextStyle(color: t.primary, fontSize: 12, fontWeight: FontWeight.w700),

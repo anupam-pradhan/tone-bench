@@ -62,7 +62,7 @@ class _EchoBandsPageState extends State<EchoBandsPage> {
                     Expanded(
                       child: ExcludeSemantics(
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(2),
                           child: LinearProgressIndicator(
                             value: (b.seconds ?? 0) / longest,
                             minHeight: 18,

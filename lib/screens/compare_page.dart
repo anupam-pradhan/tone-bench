@@ -55,7 +55,7 @@ class _ComparePageState extends State<ComparePage> {
                 : (better > 0
                       ? tr('More even by {n} dB', {'n': better.toStringAsFixed(1)})
                       : tr('Less even by {n} dB', {'n': (-better).toStringAsFixed(1)})),
-            style: TextStyle(color: t.textPrimary, fontSize: 22, fontWeight: FontWeight.w800),
+            style: TextStyle(color: t.textPrimary, fontSize: 22, fontWeight: FontWeight.w700),
           ),
           if (_before.isDemo || _after.isDemo)
             Text(
@@ -96,7 +96,7 @@ class _ComparePageState extends State<ComparePage> {
                   Text(x, style: AppThemes.monoStyle.copyWith(color: t.slowLine, fontSize: 14)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(Icons.arrow_forward_rounded, size: 16, color: t.textMuted),
+                    child: Icon(Icons.arrow_forward_sharp, size: 16, color: t.textMuted),
                   ),
                   Text(y, style: AppThemes.monoStyle.copyWith(color: t.fastLine, fontSize: 14)),
                 ],
@@ -118,7 +118,7 @@ class _ComparePageState extends State<ComparePage> {
   }) => Semantics(
     label: label,
     child: ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(2),
       child: CustomPaint(
         size: Size(double.infinity, height),
         painter: ResponseChartPainter(
@@ -170,7 +170,7 @@ class _ComparePageState extends State<ComparePage> {
             style: TextStyle(color: t.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
-        const Icon(Icons.unfold_more_rounded),
+        const Icon(Icons.unfold_more_sharp),
       ],
     ),
   );

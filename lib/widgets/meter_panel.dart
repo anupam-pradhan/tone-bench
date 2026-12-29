@@ -47,8 +47,7 @@ class MeterPanel extends StatelessWidget {
   (String, Color) _level() {
     if (splFast >= 100) return (tr('Very loud. Protect your hearing.'), theme.danger);
     if (splFast >= 85) return (tr('Loud. Limit your time here.'), theme.warning);
-    if (splFast >= 60) return (tr('Moderate'), theme.primary);
-    return (tr('Quiet'), theme.success);
+    return (splFast >= 60 ? tr('Moderate') : tr('Quiet'), theme.primary);
   }
 
   String _db(double v) => '${v.clamp(0, 140).toStringAsFixed(1)} dB';
@@ -75,59 +74,50 @@ class MeterPanel extends StatelessWidget {
                 }),
                 excludeSemantics: true,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text.rich(
+                        TextSpan(
+                          text: splFast.clamp(0, 140).toStringAsFixed(1),
+                          style: AppThemes.monoStyle.copyWith(
+                            color: t.textPrimary,
+                            fontSize: 84,
+                            height: 0.95,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '  dB($letter)',
+                              style: TextStyle(color: t.textSecondary, fontSize: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     SizedBox(
-                      height: 176,
+                      height: 46,
                       width: double.infinity,
                       child: TweenAnimationBuilder<double>(
-                        // Glides between readings, so the arc never jumps.
+                        // Glides between readings, so the bar never jumps.
                         tween: Tween(end: splFast),
                         duration: reduceMotion(context)
                             ? Duration.zero
                             : const Duration(milliseconds: 160),
-                        builder: (_, arc, child) => CustomPaint(
-                          painter: _SplArcPainter(
+                        builder: (_, level, _) => CustomPaint(
+                          painter: _LevelBarPainter(
                             theme: t,
-                            splValue: arc,
-                            peakHoldValue: splPeakHold,
-                            accent: levelColor,
-                          ),
-                          child: child,
-                        ),
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 40),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${splFast.clamp(0, 140).round()}',
-                                  style: AppThemes.monoStyle.copyWith(
-                                    color: t.textPrimary,
-                                    fontSize: 60,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1,
-                                  ),
-                                ),
-                                Text(
-                                  'dB($letter)',
-                                  style: TextStyle(color: t.textSecondary, fontSize: 14),
-                                ),
-                              ],
-                            ),
+                            level: level,
+                            highest: splPeakHold,
+                            color: levelColor,
                           ),
                         ),
                       ),
                     ),
-                    Text(
-                      levelText,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: levelColor,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    const SizedBox(height: 8),
+                    Text(levelText, style: TextStyle(color: t.textPrimary, fontSize: 16)),
                   ],
                 ),
               ),
@@ -179,7 +169,7 @@ class MeterPanel extends StatelessWidget {
                         'A counts sound the way people hear it, and is used in most noise rules. C keeps more bass and suits loud sound. Z changes nothing.',
                       ),
                     ),
-                    icon: Icon(Icons.info_outline_rounded, color: t.textSecondary),
+                    icon: Icon(Icons.info_outlined, color: t.textSecondary),
                   ),
                   TextButton(onPressed: onReset, child: Text(tr('Reset'))),
                 ],
@@ -193,8 +183,6 @@ class MeterPanel extends StatelessWidget {
           onTap: onCalibrate,
           child: Row(
             children: [
-              Icon(Icons.info_outline_rounded, color: t.textSecondary, size: 22),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   settings.splCalibrationOffset == 94.0
@@ -203,7 +191,7 @@ class MeterPanel extends StatelessWidget {
                   style: TextStyle(color: t.textSecondary, fontSize: 14, height: 1.35),
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: t.textSecondary),
+              Icon(Icons.chevron_right_sharp, color: t.textSecondary),
             ],
           ),
         ),
@@ -271,7 +259,7 @@ class MeterPanel extends StatelessWidget {
                         style: AppThemes.monoStyle.copyWith(
                           color: hasNote && cents.abs() <= 6 ? t.success : t.textPrimary,
                           fontSize: 44,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -318,82 +306,55 @@ class MeterPanel extends StatelessWidget {
   }
 }
 
-class _SplArcPainter extends CustomPainter {
-  _SplArcPainter({
+/// A straight scale from 20 to 120 dB with a mark at the highest level.
+class _LevelBarPainter extends CustomPainter {
+  _LevelBarPainter({
     required this.theme,
-    required this.splValue,
-    required this.peakHoldValue,
-    required this.accent,
+    required this.level,
+    required this.highest,
+    required this.color,
   });
 
   final StudioThemePreset theme;
-  final double splValue;
-  final double peakHoldValue;
-  final Color accent;
+  final double level;
+  final double highest;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height * 0.78);
-    final radius = math.min(size.width * 0.36, size.height * 0.68);
-    const startAngle = math.pi * 0.85;
-    const sweepTotal = math.pi * 1.30;
-
-    final trackPaint = Paint()
-      ..color = theme.surfaceElevated
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 13
-      ..strokeCap = StrokeCap.round;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    canvas.drawArc(rect, startAngle, sweepTotal, false, trackPaint);
-
-    // Subtle ticks every 20 dB (20..120)
-    final tickPaint = Paint()
-      ..color = theme.border
-      ..strokeWidth = 1.6;
-    for (int db = 20; db <= 120; db += 20) {
-      final frac = ((db - 20.0) / 100.0).clamp(0.0, 1.0);
-      final angle = startAngle + frac * sweepTotal;
-      final p1 = Offset(
-        center.dx + (radius - 16) * math.cos(angle),
-        center.dy + (radius - 16) * math.sin(angle),
-      );
-      final p2 = Offset(
-        center.dx + (radius - 10) * math.cos(angle),
-        center.dy + (radius - 10) * math.sin(angle),
-      );
-      canvas.drawLine(p1, p2, tickPaint);
-    }
-
-    // Active value arc, in the colour of the current level
-    final valFrac = ((splValue - 20.0) / 100.0).clamp(0.0, 1.0);
-    if (valFrac > 0.005) {
-      canvas.drawArc(
-        rect,
-        startAngle,
-        sweepTotal * valFrac,
-        false,
-        Paint()
-          ..color = accent
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 13
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-
-    // Peak hold needle dot
-    final peakFrac = ((peakHoldValue - 20.0) / 100.0).clamp(0.0, 1.0);
-    final peakAngle = startAngle + peakFrac * sweepTotal;
-    final pDot = Offset(
-      center.dx + radius * math.cos(peakAngle),
-      center.dy + radius * math.sin(peakAngle),
+    const barHeight = 18.0;
+    double xFor(double db) => ((db - 20) / 100).clamp(0.0, 1.0) * size.width;
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width, barHeight),
+      Paint()..color = theme.plotBackground,
     );
-    canvas.drawCircle(pDot, 5.5, Paint()..color = theme.peakLine);
-    canvas.drawCircle(pDot, 2.5, Paint()..color = theme.surface);
+    canvas.drawRect(Rect.fromLTWH(0, 0, xFor(level), barHeight), Paint()..color = color);
+    canvas.drawRect(
+      Rect.fromLTWH((xFor(highest) - 1.5).clamp(0, size.width - 3), 0, 3, barHeight),
+      Paint()..color = theme.textPrimary,
+    );
+
+    final tick = Paint()
+      ..color = theme.textMuted
+      ..strokeWidth = 1;
+    for (int db = 20; db <= 120; db += 5) {
+      final x = xFor(db.toDouble()).clamp(0.5, size.width - 0.5);
+      final major = db % 20 == 0;
+      canvas.drawLine(Offset(x, barHeight + 3), Offset(x, barHeight + (major ? 10 : 6)), tick);
+      if (!major) continue;
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '$db',
+          style: AppThemes.monoStyle.copyWith(color: theme.textSecondary, fontSize: 13),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset((x - tp.width / 2).clamp(0, size.width - tp.width), barHeight + 12));
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _SplArcPainter oldDelegate) => true;
+  bool shouldRepaint(_LevelBarPainter old) => true;
 }
 
 class _CentsTuningBar extends StatelessWidget {
@@ -416,39 +377,22 @@ class _CentsTuningBar extends StatelessWidget {
             final w = constraints.maxWidth;
             return Container(
               height: 18,
-              decoration: BoxDecoration(
-                color: theme.surfaceElevated,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: theme.border),
-              ),
+              decoration: BoxDecoration(color: theme.plotBackground),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   // Center in-tune zone
                   Container(
                     width: 22,
-                    decoration: BoxDecoration(
-                      color: theme.success.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                    decoration: BoxDecoration(color: theme.success.withValues(alpha: 0.16)),
                   ),
                   Container(width: 1.5, color: theme.success.withValues(alpha: 0.7)),
                   if (active)
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 80),
                       curve: Curves.easeOut,
-                      left: (norm * (w - 14)).clamp(2.0, math.max(2.0, w - 16)),
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: indicatorColor,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: indicatorColor.withValues(alpha: 0.5), blurRadius: 8),
-                          ],
-                        ),
-                      ),
+                      left: norm * math.max(0, w - 4),
+                      child: Container(width: 4, height: 18, color: indicatorColor),
                     ),
                 ],
               ),
@@ -486,7 +430,7 @@ class _SplHistoryPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final plot = Rect.fromLTRB(28, 4, size.width - 4, size.height - 16);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(plot, const Radius.circular(8)),
+      RRect.fromRectAndRadius(plot, Radius.zero),
       Paint()..color = theme.plotBackground,
     );
 
@@ -539,12 +483,7 @@ class _SplHistoryPainter extends CustomPainter {
         ..lineTo(lastX, plot.bottom)
         ..close();
 
-      final grad = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [theme.primary.withValues(alpha: 0.30), theme.primary.withValues(alpha: 0.02)],
-      ).createShader(plot);
-      canvas.drawPath(fill, Paint()..shader = grad);
+      canvas.drawPath(fill, Paint()..color = theme.primary.withValues(alpha: 0.12));
       canvas.drawPath(
         path,
         Paint()

@@ -12,45 +12,45 @@ class HelpPage extends StatelessWidget {
     final t = theme;
     final topics = [
       (
-        Icons.graphic_eq_rounded,
+        Icons.graphic_eq_sharp,
         tr('Sound'),
         tr(
           'Low tones are on the left and high tones on the right. The bright line reacts quickly, the blue line shows the average, and the orange line keeps the peaks. Pinch to zoom, and double-tap to zoom back out.',
         ),
       ),
       (
-        Icons.water_rounded,
+        Icons.water_sharp,
         tr('Waterfall'),
         tr(
           'Shows how sound changes over time. A steady hum appears as a straight line across the picture.',
         ),
       ),
       (
-        Icons.speaker_rounded,
+        Icons.speaker_sharp,
         tr('Room'),
         tr(
           'Play a sweep to see which tones your room makes louder or quieter. Echoes shows how quickly sound dies away. Repeat a sweep before trusting small differences.',
         ),
       ),
       (
-        Icons.speed_rounded,
+        Icons.speed_sharp,
         tr('Meter'),
         tr(
           'Shows loudness and the strongest note. A phone is not a certified sound level meter. Adjust it against a real meter for closer readings.',
         ),
       ),
       (
-        Icons.volume_up_rounded,
+        Icons.volume_up_sharp,
         tr('Generator'),
         tr('Plays tones and noise. Start at a low volume, especially with headphones.'),
       ),
       (
-        Icons.handyman_rounded,
+        Icons.handyman_sharp,
         tr('Tools'),
         tr('Work out room resonances, check distortion, log noise over time, and more.'),
       ),
       (
-        Icons.mic_external_on_rounded,
+        Icons.mic_external_on_sharp,
         tr('Better accuracy'),
         tr(
           'Phone microphones are weak in deep bass. For speaker work, connect a USB measurement microphone and add its correction file in Settings.',
