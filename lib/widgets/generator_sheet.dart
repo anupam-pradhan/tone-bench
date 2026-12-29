@@ -86,7 +86,37 @@ class GeneratorSheet extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  // One-tap studio scenario presets
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (label, srcType, hz) in const [
+                          ('Pink Cal', GeneratorSourceType.pinkNoise, 1000.0),
+                          ('60Hz Hum', GeneratorSourceType.sineTone, 60.0),
+                          ('440Hz A4', GeneratorSourceType.sineTone, 440.0),
+                          ('1kHz Ref', GeneratorSourceType.sineTone, 1000.0),
+                          ('Tinnitus 4k', GeneratorSourceType.notchedNoise, 4000.0),
+                          ('Polarity', GeneratorSourceType.polarityPulse, 100.0),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ActionChip(
+                              label: Text(label, style: const TextStyle(fontSize: 10.8, fontWeight: FontWeight.w600)),
+                              backgroundColor: theme.surfaceElevated,
+                              side: BorderSide(color: theme.border),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => engine.setGeneratorConfig(
+                                source: srcType,
+                                frequencyHz: hz,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
                   // Noise & Therapy section
                   Text(

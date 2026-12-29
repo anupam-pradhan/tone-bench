@@ -466,12 +466,65 @@ class _HomeScreenState extends State<HomeScreen> {
         );
 
       case AnalyzerMode.impulse:
-        return ImpulsePlot(
-          theme: theme,
-          settings: engine.settings,
-          curve: engine.activeImpulseCurve,
-          displayMode: _impulseMode,
-          cursorMode: _cursorMode,
+        final irCurves = engine.savedCurves
+            .where((c) => c.impulseResponse != null)
+            .toList();
+        return Column(
+          children: [
+            if (irCurves.length > 1)
+              Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: theme.surface,
+                  border: Border(bottom: BorderSide(color: theme.border)),
+                ),
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: irCurves.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (_, i) {
+                    final c = irCurves[i];
+                    final selected = engine.activeImpulseCurve?.id == c.id;
+                    return Center(
+                      child: InkWell(
+                        onTap: () => engine.selectImpulseCurve(c.id),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? c.color.withValues(alpha: 0.18)
+                                : theme.surfaceElevated,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: selected ? c.color : theme.border,
+                            ),
+                          ),
+                          child: Text(
+                            c.name,
+                            style: TextStyle(
+                              color: selected ? c.color : theme.textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            Expanded(
+              child: ImpulsePlot(
+                theme: theme,
+                settings: engine.settings,
+                curve: engine.activeImpulseCurve,
+                displayMode: _impulseMode,
+                cursorMode: _cursorMode,
+              ),
+            ),
+          ],
         );
 
       case AnalyzerMode.meter:
@@ -600,7 +653,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: running
                     ? null
                     : () {
-                        final next = dur <= 2.0 ? 3.0 : (dur <= 3.0 ? 5.0 : 2.0);
+                        final next = dur <= 1.0
+                            ? 2.0
+                            : (dur <= 2.0
+                                ? 3.0
+                                : (dur <= 3.0
+                                    ? 5.0
+                                    : (dur <= 5.0 ? 10.0 : 1.0)));
                         engine.updateSettings(
                           engine.settings.copyWith(sweepDurationSec: next),
                         );
