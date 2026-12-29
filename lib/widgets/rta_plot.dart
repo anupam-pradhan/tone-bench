@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:spectral_scan_pro/dsp/acoustics_lab.dart';
 import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
 import 'package:spectral_scan_pro/models/analyzer_models.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
@@ -475,6 +476,34 @@ class _RtaPainter extends CustomPainter {
           final x = _freqToX(f, plot);
           canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), humPaint);
         }
+      }
+    }
+
+    // Axial Room Mode standing-wave overlay (from Acoustics Lab dimensions)
+    if (settings.showRoomModeOverlay) {
+      final modes = AcousticsLab.computeRoomModes(
+        lengthM: settings.roomLengthM,
+        widthM: settings.roomWidthM,
+        heightM: settings.roomHeightM,
+        maxFreqHz: 260,
+      ).where((m) => m.type == RoomModeType.axial);
+      final modePaint = Paint()
+        ..color = theme.danger.withValues(alpha: 0.42)
+        ..strokeWidth = 1.0;
+      final mStyle = AppThemes.monoStyle.copyWith(
+        color: theme.danger.withValues(alpha: 0.85),
+        fontSize: 8.2,
+        fontWeight: FontWeight.w700,
+      );
+      for (final m in modes) {
+        if (m.frequencyHz < viewMinFreq || m.frequencyHz > viewMaxFreq) continue;
+        final x = _freqToX(m.frequencyHz, plot);
+        canvas.drawLine(Offset(x, plot.top), Offset(x, plot.bottom), modePaint);
+        final tp = TextPainter(
+          text: TextSpan(text: '${m.frequencyHz.round()}', style: mStyle),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x + 2, plot.bottom - tp.height - 2));
       }
     }
 

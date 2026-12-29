@@ -1,0 +1,12 @@
+SpectralScan Pro turns your Android phone into a complete studio audio analysis suite.
+
+• Real-Time FFT Spectrum Analyzer (RTA) & ISO 31-Band 1/3-Octave Bars
+• Split RTA + Scrolling Waterfall Spectrogram (6 scientific colormaps)
+• Triggered Oscilloscope (ms/div, gain, rising-edge trigger)
+• Sine Sweep & Impulse Response (RT60, EDT, C50/C80, Schroeder EDC, Room Health)
+• SPL / LAeq Sound Level Meter (A/C/Z weighting, WHO safety zone, 60s history & CSV Logger)
+• Musical Tuner, Pitch/Hum Detector & Real-Time THD / SINAD Distortion Analyzer
+• Room Mode Standing-Wave Calculator with RTA/Sweep Overlay
+• White/Pink/Brown Noise, Notched Tinnitus Relief, Polarity Pulse & Tone Generator
+• Import REW mic calibration files (.cal/.txt/.csv) & Export PNG / CSV / FRD
+• Watch 3 short videos for a FREE Same-Day Ad-Free Pro Pass, or unlock lifetime once!

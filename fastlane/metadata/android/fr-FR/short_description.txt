@@ -1,0 +1,1 @@
+Analyseur de spectre, spectrogramme, oscilloscope, sonomètre dB et générateur.

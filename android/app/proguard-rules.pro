@@ -9,4 +9,6 @@
 -keep class xyz.luan.audioplayers.** { *; }
 -keep class dev.fluttercommunity.plus.share.** { *; }
 -keep class com.baseflow.permissionhandler.** { *; }
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.android.billingclient.** { *; }
 -dontwarn java.lang.invoke.**

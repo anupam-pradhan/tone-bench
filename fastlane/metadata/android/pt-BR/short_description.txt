@@ -1,0 +1,1 @@
+Analisador de espectro, espectrograma, osciloscópio, decibelímetro e gerador.

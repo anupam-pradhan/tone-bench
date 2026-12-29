@@ -1,24 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
+import 'package:spectral_scan_pro/l10n/app_strings.dart';
 import 'package:spectral_scan_pro/models/analyzer_models.dart';
 import 'package:spectral_scan_pro/screens/onboarding_screen.dart';
+import 'package:spectral_scan_pro/services/ad_service.dart';
 import 'package:spectral_scan_pro/services/audio_engine.dart';
+import 'package:spectral_scan_pro/services/billing_service.dart';
 import 'package:spectral_scan_pro/services/export_service.dart';
+import 'package:spectral_scan_pro/services/review_service.dart';
+import 'package:spectral_scan_pro/services/session_logger.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
 import 'package:spectral_scan_pro/widgets/about_pro_sheet.dart';
+import 'package:spectral_scan_pro/widgets/acoustics_lab_panel.dart';
+import 'package:spectral_scan_pro/widgets/ad_banner_bar.dart';
+import 'package:spectral_scan_pro/widgets/ad_unlock_sheet.dart';
 import 'package:spectral_scan_pro/widgets/curves_sheet.dart';
 import 'package:spectral_scan_pro/widgets/generator_sheet.dart';
 import 'package:spectral_scan_pro/widgets/impulse_plot.dart';
 import 'package:spectral_scan_pro/widgets/meter_panel.dart';
+import 'package:spectral_scan_pro/widgets/oscilloscope_view.dart';
 import 'package:spectral_scan_pro/widgets/rta_plot.dart';
 import 'package:spectral_scan_pro/widgets/settings_sheet.dart';
 import 'package:spectral_scan_pro/widgets/spectrogram_view.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.engine});
+  const HomeScreen({
+    super.key,
+    required this.engine,
+    required this.adService,
+    required this.billingService,
+    required this.sessionLogger,
+  });
 
   final AudioEngine engine;
+  final AdService adService;
+  final BillingService billingService;
+  final SessionLogger sessionLogger;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -32,6 +50,10 @@ class _HomeScreenState extends State<HomeScreen> {
   ImpulseDisplayMode _impulseMode = ImpulseDisplayMode.etcDb;
 
   AudioEngine get engine => widget.engine;
+  AdService get ads => widget.adService;
+  BillingService get billing => widget.billingService;
+  SessionLogger get logger => widget.sessionLogger;
+  AppStrings get s => AppStrings(engine.settings.languageCode);
 
   void _setMode(AnalyzerMode mode) {
     if (_mode == mode) return;
@@ -70,6 +92,19 @@ class _HomeScreenState extends State<HomeScreen> {
       isScrollControlled: true,
       builder: (_) => SettingsSheet(
         engine: engine,
+        theme: AppThemes.byId(engine.settings.themeId),
+      ),
+    );
+  }
+
+  void _openAdUnlock() {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AdUnlockSheet(
+        adService: ads,
+        billingService: billing,
         theme: AppThemes.byId(engine.settings.themeId),
       ),
     );
@@ -125,7 +160,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       ok = await ExportService.exportCurveFrd(snap);
     }
-    if (!ok) {
+    if (ok) {
+      ReviewService.recordSuccessAction();
+    } else {
       _showSnack('Export ready — sharing not available in this preview.');
     }
   }
@@ -138,10 +175,20 @@ class _HomeScreenState extends State<HomeScreen> {
     _openGenerator();
   }
 
+  String _modeLabel(AnalyzerMode m) => switch (m) {
+        AnalyzerMode.rta => s.get('tab_rta'),
+        AnalyzerMode.spectrogram => s.get('tab_waterfall'),
+        AnalyzerMode.scope => s.get('tab_scope'),
+        AnalyzerMode.sweep => s.get('tab_sweep'),
+        AnalyzerMode.impulse => s.get('tab_impulse'),
+        AnalyzerMode.meter => s.get('tab_meter'),
+        AnalyzerMode.lab => s.get('tab_lab'),
+      };
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: engine,
+      listenable: Listenable.merge([engine, ads, billing]),
       builder: (context, _) {
         final theme = AppThemes.byId(engine.settings.themeId);
 
@@ -195,6 +242,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       if (_mode == AnalyzerMode.sweep) _buildSweepBar(theme),
                       _buildQuickToolbar(theme),
+                      AdBannerBar(
+                        adService: ads,
+                        billingService: billing,
+                        theme: theme,
+                        onTapRemoveAds: _openAdUnlock,
+                      ),
                       if (!isWide) _buildBottomNav(theme),
                     ],
                   ),
@@ -215,6 +268,7 @@ class _HomeScreenState extends State<HomeScreen> {
       FrequencyWeighting.c => 'dBC',
       FrequencyWeighting.z => 'dBZ',
     };
+    final proActive = billing.isPro || ads.isDayPassActive;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 7, 6, 7),
@@ -224,7 +278,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          // Brand mark (tappable for Pro Lab & Privacy info)
           InkWell(
             onTap: _openAboutPro,
             borderRadius: BorderRadius.circular(10),
@@ -257,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       'SpectralScan',
                       style: TextStyle(
                         color: theme.textPrimary,
-                        fontSize: 13.2,
+                        fontSize: 12.8,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
                         height: 1.05,
@@ -284,7 +337,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               : (engine.micActive ? 'MIC 48k' : 'DEMO'),
                           style: AppThemes.monoStyle.copyWith(
                             color: theme.textMuted,
-                            fontSize: 9.0,
+                            fontSize: 8.8,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
                           ),
@@ -297,38 +350,36 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
-          // Live SPL telemetry pill
+          // Live SPL pill
           InkWell(
             onTap: () => _setMode(AnalyzerMode.meter),
             borderRadius: BorderRadius.circular(9),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
               decoration: BoxDecoration(
                 color: theme.surfaceElevated,
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(
-                  color: spl >= 85
-                      ? theme.warning.withValues(alpha: 0.65)
-                      : theme.border,
+                  color: spl >= 85 ? theme.warning.withValues(alpha: 0.65) : theme.border,
                 ),
               ),
               child: Text(
                 '${spl.toStringAsFixed(0)} $weightBadge',
                 style: AppThemes.monoStyle.copyWith(
                   color: spl >= 85 ? theme.warning : theme.primary,
-                  fontSize: 10.6,
+                  fontSize: 10.2,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           // Peak Hz / Note pill
           InkWell(
             onTap: () => _setMode(AnalyzerMode.meter),
             borderRadius: BorderRadius.circular(9),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
               decoration: BoxDecoration(
                 color: theme.surfaceElevated,
                 borderRadius: BorderRadius.circular(9),
@@ -336,34 +387,62 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Text(
                 peak.frequency >= 20
-                    ? '${peak.frequency >= 1000 ? '${(peak.frequency / 1000).toStringAsFixed(1)}k' : peak.frequency.round()}Hz ${peak.noteLabel}'
+                    ? '${peak.frequency >= 1000 ? '${(peak.frequency / 1000).toStringAsFixed(1)}k' : peak.frequency.round()}Hz'
                     : '-- Hz',
                 style: AppThemes.monoStyle.copyWith(
                   color: theme.secondary,
-                  fontSize: 10.6,
+                  fontSize: 10.2,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
           ),
+          const SizedBox(width: 4),
+          // Crown pill: opens 3-video day pass / lifetime unlock sheet
+          InkWell(
+            onTap: _openAdUnlock,
+            borderRadius: BorderRadius.circular(9),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4.5),
+              decoration: BoxDecoration(
+                color: proActive
+                    ? theme.success.withValues(alpha: 0.16)
+                    : theme.secondary.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: proActive ? theme.success : theme.secondary,
+                ),
+              ),
+              child: Text(
+                billing.isPro
+                    ? 'PRO'
+                    : (ads.isDayPassActive ? 'DAY' : '${ads.videosWatchedToday}/3'),
+                style: AppThemes.monoStyle.copyWith(
+                  color: proActive ? theme.success : theme.secondary,
+                  fontSize: 9.8,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
           IconButton(
-            tooltip: 'Signal, Polarity & Tinnitus Generator',
+            tooltip: s.get('generator_title'),
             onPressed: _openGenerator,
             visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             icon: Icon(
-              engine.generatorPlaying
-                  ? Icons.volume_up_rounded
-                  : Icons.campaign_rounded,
-              color: engine.generatorPlaying
-                  ? theme.secondary
-                  : theme.textSecondary,
+              engine.generatorPlaying ? Icons.volume_up_rounded : Icons.campaign_rounded,
+              color: engine.generatorPlaying ? theme.secondary : theme.textSecondary,
               size: 19,
             ),
           ),
           IconButton(
-            tooltip: 'Settings & Calibration',
+            tooltip: s.get('settings_title'),
             onPressed: _openSettings,
             visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             icon: Icon(Icons.tune_rounded, color: theme.textSecondary, size: 19),
           ),
         ],
@@ -420,6 +499,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ceilDb: engine.effectiveSpecCeilDb,
           timeElapsed: engine.specTimeElapsed,
           cursorMode: _cursorMode,
+        );
+
+      case AnalyzerMode.scope:
+        return OscilloscopeView(
+          theme: theme,
+          waveform: engine.latestWaveform,
+          sampleRate: AudioEngine.sampleRate,
+          dominantFreqHz: engine.dominantPeak.frequency,
+          rmsDbfs: engine.instantRmsDb,
+          crestFactorDb: engine.crestFactorDb,
         );
 
       case AnalyzerMode.sweep:
@@ -493,13 +582,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                            color: selected
-                                ? c.color.withValues(alpha: 0.18)
-                                : theme.surfaceElevated,
+                            color: selected ? c.color.withValues(alpha: 0.18) : theme.surfaceElevated,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: selected ? c.color : theme.border,
-                            ),
+                            border: Border.all(color: selected ? c.color : theme.border),
                           ),
                           child: Text(
                             c.name,
@@ -553,36 +638,29 @@ class _HomeScreenState extends State<HomeScreen> {
           },
           onMatchTone: _matchToneAndOpen,
         );
+
+      case AnalyzerMode.lab:
+        return AcousticsLabPanel(
+          engine: engine,
+          logger: logger,
+          theme: theme,
+        );
     }
   }
 
-  Widget _miniMetric(
-    StudioThemePreset theme,
-    String label,
-    String value,
-    Color color,
-  ) {
+  Widget _miniMetric(StudioThemePreset theme, String label, String value, Color color) {
     return Expanded(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: TextStyle(
-              color: theme.textMuted,
-              fontSize: 8.8,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-            ),
+            style: TextStyle(color: theme.textMuted, fontSize: 8.8, fontWeight: FontWeight.w700, letterSpacing: 0.5),
           ),
           Text(
             value,
             overflow: TextOverflow.ellipsis,
-            style: AppThemes.monoStyle.copyWith(
-              color: color,
-              fontSize: 10.6,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppThemes.monoStyle.copyWith(color: color, fontSize: 10.6, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -622,20 +700,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 InkWell(
                   onTap: running
                       ? null
-                      : () => engine.updateSettings(
-                            engine.settings.copyWith(sweepChannel: ch),
-                          ),
+                      : () => engine.updateSettings(engine.settings.copyWith(sweepChannel: ch)),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                     decoration: BoxDecoration(
-                      color: channel == ch
-                          ? theme.primary.withValues(alpha: 0.16)
-                          : theme.surfaceElevated,
+                      color: channel == ch ? theme.primary.withValues(alpha: 0.16) : theme.surfaceElevated,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: channel == ch ? theme.primary : theme.border,
-                      ),
+                      border: Border.all(color: channel == ch ? theme.primary : theme.border),
                     ),
                     child: Text(
                       ch.label,
@@ -655,14 +727,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     : () {
                         final next = dur <= 1.0
                             ? 2.0
-                            : (dur <= 2.0
-                                ? 3.0
-                                : (dur <= 3.0
-                                    ? 5.0
-                                    : (dur <= 5.0 ? 10.0 : 1.0)));
-                        engine.updateSettings(
-                          engine.settings.copyWith(sweepDurationSec: next),
-                        );
+                            : (dur <= 2.0 ? 3.0 : (dur <= 3.0 ? 5.0 : (dur <= 5.0 ? 10.0 : 1.0)));
+                        engine.updateSettings(engine.settings.copyWith(sweepDurationSec: next));
                       },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
@@ -689,20 +755,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     : () async {
                         final curve = await engine.runSineSweep();
                         if (curve != null) {
-                          _showSnack(
-                            'Captured "${curve.name}" • RT60 ${curve.metrics?.rt60Ms.round() ?? 0}ms',
-                          );
+                          _showSnack('Captured "${curve.name}" • RT60 ${curve.metrics?.rt60Ms.round() ?? 0}ms');
+                          ReviewService.recordSuccessAction();
                         }
                       },
-                icon: Icon(
-                  running ? Icons.hourglass_top_rounded : Icons.sensors_rounded,
-                  size: 16,
-                ),
-                label: Text(
-                  running
-                      ? 'Sweeping ${(engine.sweepProgress * 100).round()}%'
-                      : 'Run Sweep',
-                ),
+                icon: Icon(running ? Icons.hourglass_top_rounded : Icons.sensors_rounded, size: 16),
+                label: Text(running ? 'Sweeping ${(engine.sweepProgress * 100).round()}%' : s.get('run_sweep')),
                 style: FilledButton.styleFrom(
                   backgroundColor: theme.primary,
                   foregroundColor: theme.isDark ? const Color(0xFF061014) : Colors.white,
@@ -724,7 +782,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final style = engine.settings.rtaDisplayStyle;
 
     return Container(
-      height: 46,
+      height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         color: theme.surface,
@@ -737,7 +795,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _toolBtn(
               theme,
               icon: engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-              label: engine.isPaused ? 'Live' : 'Freeze',
+              label: engine.isPaused ? s.get('live') : s.get('freeze'),
               active: engine.isPaused,
               activeColor: theme.warning,
               onTap: () {
@@ -749,7 +807,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _toolBtn(
               theme,
               icon: Icons.open_with_rounded,
-              label: 'Cursor',
+              label: s.get('cursor'),
               active: _cursorMode,
               onTap: () {
                 HapticFeedback.selectionClick();
@@ -761,12 +819,10 @@ class _HomeScreenState extends State<HomeScreen> {
               _toolBtn(
                 theme,
                 icon: Icons.view_stream_rounded,
-                label: 'Split',
+                label: s.get('split'),
                 active: engine.settings.showSplitWaterfall,
                 onTap: () => engine.updateSettings(
-                  engine.settings.copyWith(
-                    showSplitWaterfall: !engine.settings.showSplitWaterfall,
-                  ),
+                  engine.settings.copyWith(showSplitWaterfall: !engine.settings.showSplitWaterfall),
                 ),
               ),
               const SizedBox(width: 6),
@@ -781,9 +837,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     RtaDisplayStyle.both => RtaDisplayStyle.bars,
                     RtaDisplayStyle.bars => RtaDisplayStyle.line,
                   };
-                  engine.updateSettings(
-                    engine.settings.copyWith(rtaDisplayStyle: next),
-                  );
+                  engine.updateSettings(engine.settings.copyWith(rtaDisplayStyle: next));
                 },
               ),
               const SizedBox(width: 6),
@@ -807,7 +861,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _toolBtn(
                   theme,
                   icon: Icons.refresh_rounded,
-                  label: 'Reset',
+                  label: s.get('reset'),
                   onTap: () {
                     engine.resetPeakHold();
                     _showSnack('Peak hold curve reset');
@@ -818,7 +872,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _toolBtn(
                 theme,
                 icon: _showLiveCurves ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-                label: _showLiveCurves ? 'Live' : 'Hidden',
+                label: _showLiveCurves ? s.get('live') : 'Hidden',
                 active: !_showLiveCurves,
                 onTap: () => setState(() => _showLiveCurves = !_showLiveCurves),
               ),
@@ -831,9 +885,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: engine.settings.spectrogramLinear ? 'Linear' : 'Log',
                 active: engine.settings.spectrogramLinear,
                 onTap: () => engine.updateSettings(
-                  engine.settings.copyWith(
-                    spectrogramLinear: !engine.settings.spectrogramLinear,
-                  ),
+                  engine.settings.copyWith(spectrogramLinear: !engine.settings.spectrogramLinear),
                 ),
               ),
               const SizedBox(width: 6),
@@ -862,7 +914,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _toolBtn(
               theme,
               icon: Icons.layers_rounded,
-              label: visibleCount > 0 ? 'Curves ($visibleCount)' : 'Curves',
+              label: visibleCount > 0 ? '${s.get('curves')} ($visibleCount)' : s.get('curves'),
               active: visibleCount > 0,
               onTap: _openCurves,
             ),
@@ -888,12 +940,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(Icons.ios_share_rounded, size: 14, color: theme.textSecondary),
                     const SizedBox(width: 4),
                     Text(
-                      'Export',
-                      style: TextStyle(
-                        color: theme.textSecondary,
-                        fontSize: 11.2,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      s.get('export'),
+                      style: TextStyle(color: theme.textSecondary, fontSize: 11.2, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -919,13 +967,11 @@ class _HomeScreenState extends State<HomeScreen> {
       borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5.5),
         decoration: BoxDecoration(
           color: active ? color.withValues(alpha: 0.14) : theme.surfaceElevated,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: active ? color.withValues(alpha: 0.7) : theme.border,
-          ),
+          border: Border.all(color: active ? color.withValues(alpha: 0.7) : theme.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -934,11 +980,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 4),
             Text(
               label,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.2,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-              ),
+              style: TextStyle(color: color, fontSize: 11, fontWeight: active ? FontWeight.w700 : FontWeight.w600),
             ),
           ],
         ),
@@ -948,7 +990,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBottomNav(StudioThemePreset theme) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+      padding: const EdgeInsets.fromLTRB(4, 5, 4, 7),
       decoration: BoxDecoration(
         color: theme.surface,
         border: Border(top: BorderSide(color: theme.border)),
@@ -959,33 +1001,27 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: InkWell(
                 onTap: () => _setMode(mode),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 170),
                   curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
                   decoration: BoxDecoration(
-                    color: _mode == mode
-                        ? theme.primary.withValues(alpha: 0.14)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    color: _mode == mode ? theme.primary.withValues(alpha: 0.14) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        mode.icon,
-                        size: 20,
-                        color: _mode == mode ? theme.primary : theme.textMuted,
-                      ),
-                      const SizedBox(height: 2),
+                      Icon(mode.icon, size: 18, color: _mode == mode ? theme.primary : theme.textMuted),
+                      const SizedBox(height: 1.5),
                       Text(
-                        mode == AnalyzerMode.meter ? 'Meter' : mode.label,
+                        _modeLabel(mode),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: _mode == mode ? theme.primary : theme.textMuted,
-                          fontSize: 10,
+                          fontSize: 9.0,
                           fontWeight: _mode == mode ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
@@ -1008,20 +1044,13 @@ class _HomeScreenState extends State<HomeScreen> {
       indicatorColor: theme.primary.withValues(alpha: 0.18),
       selectedIconTheme: IconThemeData(color: theme.primary),
       unselectedIconTheme: IconThemeData(color: theme.textMuted),
-      selectedLabelTextStyle: TextStyle(
-        color: theme.primary,
-        fontSize: 10.5,
-        fontWeight: FontWeight.w700,
-      ),
-      unselectedLabelTextStyle: TextStyle(
-        color: theme.textMuted,
-        fontSize: 10.5,
-      ),
+      selectedLabelTextStyle: TextStyle(color: theme.primary, fontSize: 10, fontWeight: FontWeight.w700),
+      unselectedLabelTextStyle: TextStyle(color: theme.textMuted, fontSize: 10),
       destinations: [
         for (final m in AnalyzerMode.values)
           NavigationRailDestination(
             icon: Icon(m.icon),
-            label: Text(m == AnalyzerMode.meter ? 'Meter' : m.label),
+            label: Text(_modeLabel(m)),
           ),
       ],
     );

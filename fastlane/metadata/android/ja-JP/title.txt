@@ -1,0 +1,1 @@
+SpectralScan: FFT音響アナライザー

@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
+import 'package:spectral_scan_pro/dsp/acoustics_lab.dart';
 import 'package:spectral_scan_pro/dsp/demo_signal_source.dart';
 import 'package:spectral_scan_pro/dsp/dsp_engine.dart';
 import 'package:spectral_scan_pro/dsp/signal_generator.dart';
 import 'package:spectral_scan_pro/models/analyzer_models.dart';
+import 'package:spectral_scan_pro/services/session_logger.dart';
 import 'package:spectral_scan_pro/services/storage_service.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
 
@@ -75,8 +77,20 @@ class AudioEngine extends ChangeNotifier {
   double _crestFactorDb = 0.0;
   final List<double> _splHistory = [];
   double _splHistoryAccum = 0.0;
+  double _splLogAccum = 0.0;
   double _splMinSession = 140.0;
   double _splMaxSession = 0.0;
+  Float64List _latestWaveform = Float64List(2048);
+  ThdResult _thdResult = const ThdResult(
+    fundamentalHz: 0,
+    fundamentalDb: -120,
+    thdPercent: 0,
+    thdDb: -100,
+    sinadDb: 0,
+    noiseFloorDb: -120,
+    harmonicLevelsDb: [-90, -90, -90, -90, -90],
+  );
+  SessionLogger? sessionLogger;
 
   PeakInfo _dominantPeak = const PeakInfo(
     frequency: 0,
@@ -143,6 +157,8 @@ class AudioEngine extends ChangeNotifier {
   List<double> get splHistory => List.unmodifiable(_splHistory);
   double get splMinSession => _splMinSession > 130 ? splFast : _splMinSession;
   double get splMaxSession => _splMaxSession < 1 ? splFast : _splMaxSession;
+  Float64List get latestWaveform => _latestWaveform;
+  ThdResult get thdResult => _thdResult;
 
   PeakInfo get dominantPeak => _dominantPeak;
   List<PeakInfo> get topPeaks => _topPeaks;
@@ -491,9 +507,29 @@ class AudioEngine extends ChangeNotifier {
       _settings.octaveSmoothing,
     );
 
+    // Capture latest 2048 raw time-domain samples for the Oscilloscope
+    final waveLen = math.min(2048, fftSize);
+    final wave = Float64List(waveLen);
+    wave.setRange(0, waveLen, frame, fftSize - waveLen);
+    _latestWaveform = wave;
+
     // Peak & Harmonic detection on unsmoothed spectrum for crisp musical pitch accuracy
     _dominantPeak = DspEngine.findPeak(rawDb, sampleRate, fftSize);
     _topPeaks = DspEngine.findTopPeaks(rawDb, sampleRate, fftSize, count: 4);
+    _thdResult = AcousticsLab.analyzeThd(rawDb, sampleRate, fftSize);
+
+    // Log 1 Hz sample into persistent SessionLogger when active
+    if (sessionLogger != null && sessionLogger!.isRecording) {
+      _splLogAccum += dt;
+      if (_splLogAccum >= 1.0) {
+        _splLogAccum = 0.0;
+        sessionLogger!.recordSample(
+          splDb: splFast,
+          peakDb: splPeak,
+          dominantHz: _dominantPeak.frequency,
+        );
+      }
+    }
 
     // Append a column to the scrolling spectrogram waterfall
     _pushSpectrogramColumn(rawDb, dt);

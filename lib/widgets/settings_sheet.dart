@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:spectral_scan_pro/l10n/app_strings.dart';
 import 'package:spectral_scan_pro/models/analyzer_models.dart';
 import 'package:spectral_scan_pro/services/audio_engine.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:spectral_scan_pro/widgets/calibration_wizard_sheet.dart';
 
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({
@@ -46,17 +48,50 @@ class SettingsSheet extends StatelessWidget {
                     children: [
                       Icon(Icons.tune_rounded, color: theme.primary, size: 22),
                       const SizedBox(width: 8),
-                      Text(
-                        'Studio Settings & Calibration',
-                        style: TextStyle(
-                          color: theme.textPrimary,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          AppStrings(s.languageCode).get('settings_title'),
+                          style: TextStyle(
+                            color: theme.textPrimary,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => CalibrationWizardSheet(
+                              engine: engine,
+                              theme: theme,
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.track_changes_rounded, size: 15),
+                        label: const Text('Cal Wizard', style: TextStyle(fontSize: 11)),
+                        style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+
+                  // 10-language global selector
+                  _dropdownRow<String>(
+                    label: AppStrings(s.languageCode).get('language'),
+                    value: s.languageCode,
+                    items: AppStrings.supported.map((l) => l.code).toList(),
+                    format: (code) {
+                      final lang = AppStrings.supported.firstWhere(
+                        (l) => l.code == code,
+                        orElse: () => AppStrings.supported.first,
+                      );
+                      return '${lang.nativeName} (${lang.code.toUpperCase()})';
+                    },
+                    onChanged: (code) => update(s.copyWith(languageCode: code)),
+                  ),
+                  const SizedBox(height: 12),
 
                   // Theme picker
                   _section('COLOR THEME (NO HARSH PURPLE DEFAULT)'),

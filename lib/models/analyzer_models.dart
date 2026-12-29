@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 enum AnalyzerMode {
   rta('RTA', Icons.show_chart_rounded),
   spectrogram('Waterfall', Icons.waves_rounded),
+  scope('Scope', Icons.ssid_chart_rounded),
   sweep('Sweep', Icons.graphic_eq_rounded),
   impulse('Impulse', Icons.timeline_rounded),
-  meter('Meter & Tuner', Icons.speed_rounded);
+  meter('Meter', Icons.speed_rounded),
+  lab('Lab', Icons.science_rounded);
 
   const AnalyzerMode(this.label, this.icon);
   final String label;
@@ -372,6 +374,11 @@ class AppSettings {
     this.rtaDisplayStyle = RtaDisplayStyle.line,
     this.showSplitWaterfall = true,
     this.hasSeenOnboarding = false,
+    this.languageCode = 'en',
+    this.roomLengthM = 5.2,
+    this.roomWidthM = 4.1,
+    this.roomHeightM = 2.7,
+    this.showRoomModeOverlay = false,
   });
 
   final String themeId;
@@ -410,6 +417,11 @@ class AppSettings {
   final RtaDisplayStyle rtaDisplayStyle;
   final bool showSplitWaterfall;
   final bool hasSeenOnboarding;
+  final String languageCode;
+  final double roomLengthM;
+  final double roomWidthM;
+  final double roomHeightM;
+  final bool showRoomModeOverlay;
 
   AppSettings copyWith({
     String? themeId,
@@ -448,6 +460,11 @@ class AppSettings {
     RtaDisplayStyle? rtaDisplayStyle,
     bool? showSplitWaterfall,
     bool? hasSeenOnboarding,
+    String? languageCode,
+    double? roomLengthM,
+    double? roomWidthM,
+    double? roomHeightM,
+    bool? showRoomModeOverlay,
   }) {
     return AppSettings(
       themeId: themeId ?? this.themeId,
@@ -487,6 +504,11 @@ class AppSettings {
       rtaDisplayStyle: rtaDisplayStyle ?? this.rtaDisplayStyle,
       showSplitWaterfall: showSplitWaterfall ?? this.showSplitWaterfall,
       hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
+      languageCode: languageCode ?? this.languageCode,
+      roomLengthM: roomLengthM ?? this.roomLengthM,
+      roomWidthM: roomWidthM ?? this.roomWidthM,
+      roomHeightM: roomHeightM ?? this.roomHeightM,
+      showRoomModeOverlay: showRoomModeOverlay ?? this.showRoomModeOverlay,
     );
   }
 
@@ -527,6 +549,11 @@ class AppSettings {
         'rtaDisplayStyle': rtaDisplayStyle.name,
         'showSplitWaterfall': showSplitWaterfall,
         'hasSeenOnboarding': hasSeenOnboarding,
+        'languageCode': languageCode,
+        'roomLengthM': roomLengthM,
+        'roomWidthM': roomWidthM,
+        'roomHeightM': roomHeightM,
+        'showRoomModeOverlay': showRoomModeOverlay,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -601,6 +628,11 @@ class AppSettings {
       ),
       showSplitWaterfall: json['showSplitWaterfall'] as bool? ?? true,
       hasSeenOnboarding: json['hasSeenOnboarding'] as bool? ?? false,
+      languageCode: json['languageCode'] as String? ?? 'en',
+      roomLengthM: (json['roomLengthM'] as num?)?.toDouble() ?? 5.2,
+      roomWidthM: (json['roomWidthM'] as num?)?.toDouble() ?? 4.1,
+      roomHeightM: (json['roomHeightM'] as num?)?.toDouble() ?? 2.7,
+      showRoomModeOverlay: json['showRoomModeOverlay'] as bool? ?? false,
     );
   }
 }

@@ -1,0 +1,1 @@
+SpectralScan: Analisador FFT

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:spectral_scan_pro/screens/home_screen.dart';
+import 'package:spectral_scan_pro/services/ad_service.dart';
 import 'package:spectral_scan_pro/services/audio_engine.dart';
+import 'package:spectral_scan_pro/services/billing_service.dart';
+import 'package:spectral_scan_pro/services/session_logger.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
 
 void main() {
@@ -19,12 +22,19 @@ class SpectralScanApp extends StatefulWidget {
 class _SpectralScanAppState extends State<SpectralScanApp>
     with WidgetsBindingObserver {
   final AudioEngine _engine = AudioEngine();
+  final AdService _adService = AdService();
+  final BillingService _billingService = BillingService();
+  final SessionLogger _sessionLogger = SessionLogger();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _engine.sessionLogger = _sessionLogger;
     _engine.initialize();
+    _adService.initialize();
+    _billingService.initialize();
+    _sessionLogger.initialize();
   }
 
   @override
@@ -43,6 +53,9 @@ class _SpectralScanAppState extends State<SpectralScanApp>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _engine.dispose();
+    _adService.dispose();
+    _billingService.dispose();
+    _sessionLogger.dispose();
     super.dispose();
   }
 
@@ -67,7 +80,12 @@ class _SpectralScanAppState extends State<SpectralScanApp>
           title: 'SpectralScan Pro — Audio Analyzer',
           debugShowCheckedModeBanner: false,
           theme: themePreset.toThemeData(),
-          home: HomeScreen(engine: _engine),
+          home: HomeScreen(
+            engine: _engine,
+            adService: _adService,
+            billingService: _billingService,
+            sessionLogger: _sessionLogger,
+          ),
         );
       },
     );

@@ -1,0 +1,1 @@
+SpectralScan Pro transforme Android en laboratoire acoustique : RTA FFT, cascade temps réel, oscilloscope, sweep sinus avec RT60/EDC, modes de pièce, THD/SINAD, sonomètre LAeq avec enregistreur CSV, bruit notché acouphènes et export PNG/CSV/FRD. 3 vidéos = Pro sans pub aujourd'hui.
