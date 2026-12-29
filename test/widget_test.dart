@@ -1,7 +1,12 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spectral_scan_pro/dsp/acoustics_lab.dart';
+import 'package:spectral_scan_pro/dsp/peq_optimizer.dart';
+import 'package:spectral_scan_pro/dsp/signal_generator.dart';
+import 'package:spectral_scan_pro/dsp/wav_decoder.dart';
+import 'package:spectral_scan_pro/models/analyzer_models.dart';
 import 'package:spectral_scan_pro/screens/home_screen.dart';
 import 'package:spectral_scan_pro/screens/onboarding_screen.dart';
 import 'package:spectral_scan_pro/services/ad_service.dart';
@@ -107,9 +112,11 @@ void main() {
     await tester.tap(find.text('Lab'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Room Modes'), findsOneWidget);
+    expect(find.text('Auto-PEQ'), findsOneWidget);
     expect(find.text('THD & SINAD'), findsOneWidget);
     expect(find.text('1/3-Oct Table'), findsOneWidget);
     expect(find.text('Noise Log'), findsOneWidget);
+    expect(find.text('WAV Analyzer'), findsOneWidget);
 
     await tester.tap(find.text('Meter'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -120,5 +127,32 @@ void main() {
     ads.dispose();
     billing.dispose();
     logger.dispose();
+  });
+
+  test('WavDecoder decodes generated stereo 16-bit PCM WAV accurately', () {
+    final sweep = SignalGenerator.generateLogSweep(durationSec: 0.5, sampleRate: 48000);
+    final decoded = WavDecoder.decode(sweep.wavBytes);
+    expect(decoded, isNotNull);
+    expect(decoded!.sampleRate, 48000);
+    expect(decoded.channels, 2);
+    expect(decoded.bitsPerSample, 16);
+    expect(decoded.monoSamples.length, greaterThan(20000));
+  });
+
+  test('PeqOptimizer generates Equalizer APO cuts for room peaks', () {
+    final freqs = Float64List.fromList([30, 50, 68, 90, 140, 250, 500, 1000, 2000]);
+    final mags = Float64List.fromList([-20, -19, -9, -18, -19, -18, -18, -18, -18]);
+    final curve = MeasurementCurve(
+      id: 't1',
+      name: 'Test Room',
+      timestamp: DateTime.now(),
+      colorValue: 0xFF22D3EE,
+      frequencies: freqs,
+      magnitudesDb: mags,
+    );
+    final bands = PeqOptimizer.computeAutoPeq(curve: curve);
+    expect(bands, isNotEmpty);
+    final cfg = PeqOptimizer.formatEqualizerApoConfig('Test Room', bands);
+    expect(cfg, contains('Filter 1: ON PK'));
   });
 }

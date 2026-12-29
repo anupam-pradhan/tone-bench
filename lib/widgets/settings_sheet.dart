@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spectral_scan_pro/l10n/app_strings.dart';
 import 'package:spectral_scan_pro/models/analyzer_models.dart';
+import 'package:spectral_scan_pro/services/android_hardware_service.dart';
 import 'package:spectral_scan_pro/services/audio_engine.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
 import 'package:spectral_scan_pro/widgets/calibration_wizard_sheet.dart';
@@ -223,6 +224,57 @@ class SettingsSheet extends StatelessWidget {
                     ),
                     value: s.autoReleaseMicInBackground,
                     onChanged: (v) => update(s.copyWith(autoReleaseMicInBackground: v)),
+                  ),
+                  FutureBuilder<List<AudioInputDeviceInfo>>(
+                    future: AndroidHardwareService.getInputDevices(),
+                    builder: (_, snap) {
+                      final devs = snap.data ?? const [];
+                      if (devs.isEmpty) return const SizedBox.shrink();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: theme.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: theme.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'DETECTED INPUT DEVICES (ANDROID)',
+                              style: TextStyle(color: theme.textMuted, fontSize: 9.2, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+                            ),
+                            const SizedBox(height: 6),
+                            for (final d in devs)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      d.isUsb ? Icons.usb_rounded : Icons.mic_rounded,
+                                      size: 14,
+                                      color: d.isUsb ? theme.success : theme.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        '${d.name} · ${d.type}',
+                                        style: TextStyle(color: theme.textPrimary, fontSize: 11.2, fontWeight: FontWeight.w600),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${d.maxSampleRate ~/ 1000}k',
+                                      style: AppThemes.monoStyle.copyWith(color: theme.textMuted, fontSize: 10),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
 

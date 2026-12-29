@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:spectral_scan_pro/theme/app_themes.dart';
+import 'package:spectral_scan_pro/widgets/manual_sheet.dart';
 
 class AboutProSheet extends StatelessWidget {
   const AboutProSheet({
@@ -146,7 +147,7 @@ class AboutProSheet extends StatelessWidget {
               _infoTile(
                 Icons.shield_rounded,
                 'No Audio Recorded or Uploaded',
-                'Microphone audio is processed exclusively in RAM for real-time FFT, waterfall, and sweep math. Zero servers, zero telemetry.',
+                'Microphone audio is processed exclusively in RAM for real-time FFT, waterfall, and sweep math. Never sent to any server.',
                 theme.success,
               ),
               const SizedBox(height: 8),
@@ -158,9 +159,9 @@ class AboutProSheet extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _infoTile(
-                Icons.block_rounded,
-                'Zero Ads & Zero Trackers',
-                'No third-party ad SDKs, no popups, no account login required.',
+                Icons.ondemand_video_rounded,
+                'Fair Ads + 3-Video Free Day Pass',
+                'Free tier shows non-intrusive Google AdMob banners. Watch 3 short videos to remove all ads & unlock Pro Lab for today, or buy once forever via Google Play Billing.',
                 theme.secondary,
               ),
               const SizedBox(height: 14),
@@ -169,14 +170,28 @@ class AboutProSheet extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => ManualSheet(theme: theme),
+                        );
+                      },
+                      icon: const Icon(Icons.menu_book_rounded, size: 16),
+                      label: const Text('Manual'),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
                         Navigator.pop(context);
                         onReplayOnboarding();
                       },
                       icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                      label: const Text('Welcome Tour'),
+                      label: const Text('Tour'),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () => showLicensePage(

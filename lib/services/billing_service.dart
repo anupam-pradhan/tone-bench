@@ -13,7 +13,7 @@ class BillingService extends ChangeNotifier {
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
 
   bool _available = false;
-  bool _isPro = true; // Default true for QA/preview; flip to false when shipping store build
+  bool _isPro = false; // Real Play Store default: Free tier shows banner ad + 3-video day pass
   bool _loading = false;
   String? _lastError;
   ProductDetails? _proProduct;

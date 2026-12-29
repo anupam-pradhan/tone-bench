@@ -8,35 +8,39 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #1e293b; background: #f8fafc; }
     h1 { color: #0f172a; border-bottom: 2px solid #0284c7; padding-bottom: 10px; }
     h2 { color: #0f172a; margin-top: 28px; }
-    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+    .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; margin-right: 6px; }
     footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #cbd5e1; color: #64748b; font-size: 13px; }
   </style>
 </head>
 <body>
   <h1>Privacy Policy — SpectralScan Pro</h1>
-  <p><span class="badge">Zero Data Collected</span> &nbsp; <span class="badge">Zero Ads</span> &nbsp; <span class="badge">100% Offline</span></p>
+  <p><span class="badge">Audio Processed On-Device</span><span class="badge">No Audio Uploaded</span><span class="badge">No Account Required</span></p>
   <p><strong>Effective date:</strong> December 29, 2026</p>
 
-  <h2>1. Overview</h2>
-  <p>SpectralScan Pro is an offline real-time audio spectrum analyzer, spectrogram, acoustic sweep tool, SPL meter, and signal generator for Android. We do <strong>not</strong> collect, transmit, store on external servers, sell, or share any personal data or audio recordings.</p>
+  <h2>1. Microphone & Audio Processing (RECORD_AUDIO)</h2>
+  <p>SpectralScan Pro uses your device microphone exclusively for real-time on-device digital signal processing (FFT spectrum analysis, spectrogram waterfall, oscilloscope, acoustic sine sweeps, SPL/LAeq metering, THD distortion, and pitch detection). Microphone audio is processed in RAM only and is <strong>never recorded, stored on servers, or transmitted to any third party</strong>. By default, microphone capture stops automatically whenever the app moves to the background.</p>
 
-  <h2>2. Microphone Permission (RECORD_AUDIO)</h2>
-  <p>SpectralScan Pro requests access to your device microphone solely to perform real-time local digital signal processing (FFT, waterfall spectrogram, peak/note detection, dB/SPL metering, and acoustic sine sweep deconvolution). Audio samples are processed exclusively in device memory (RAM) and are discarded immediately. Audio is never uploaded to any server. By default, microphone capture stops automatically whenever the app moves to the background.</p>
+  <h2>2. Local Storage & User Files</h2>
+  <p>App preferences (theme, language, FFT settings, calibration offsets), saved frequency-response curves, SPL exposure session logs, and imported calibration or WAV files are stored locally on your device. Uninstalling the app deletes all local app data. Exports (PNG, CSV, FRD, Equalizer APO text) are generated on-device and shared only when you initiate sharing.</p>
 
-  <h2>3. Local Storage</h2>
-  <p>User preferences (theme, FFT settings, calibration offset), imported microphone calibration files, and saved frequency-response measurements are stored locally on your device using Android app storage. Uninstalling the app deletes all local data.</p>
+  <h2>3. Advertising (Google AdMob)</h2>
+  <p>The free version of SpectralScan Pro displays non-intrusive banner ads and optional rewarded video ads served by <strong>Google AdMob</strong>. Watching 3 rewarded videos unlocks an ad-free Pro day pass for the remainder of the calendar day. Google AdMob may collect device identifiers (such as the Android Advertising ID), approximate location derived from IP, and ad interaction metrics in accordance with <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>. Users may reset or limit ad personalization in Android Settings → Privacy → Ads, or remove all ads permanently via the one-time Lifetime Pro upgrade.</p>
 
-  <h2>4. Exports & Sharing</h2>
-  <p>When you choose to export a PNG screenshot, CSV file, or FRD file, the file is generated on-device and handed to the Android share sheet strictly at your request.</p>
+  <h2>4. In-App Purchases (Google Play Billing)</h2>
+  <p>Optional one-time Lifetime Pro purchases are processed securely by <strong>Google Play Billing</strong>. SpectralScan Pro does not receive or store your payment card or billing details.</p>
 
-  <h2>5. Third-Party SDKs, Analytics & Advertising</h2>
-  <p>SpectralScan Pro contains <strong>no advertising SDKs</strong>, <strong>no behavioral trackers</strong>, and <strong>no analytics telemetry</strong>.</p>
+  <h2>5. Children's Privacy</h2>
+  <p>SpectralScan Pro does not knowingly collect personal information from children under 13.</p>
 
-  <h2>6. Children's Privacy</h2>
-  <p>SpectralScan Pro does not knowingly collect personal information from anyone, including children under 13.</p>
+  <h2>6. Data Safety Summary (Google Play)</h2>
+  <ul>
+    <li><strong>Audio data:</strong> Processed on-device only — not collected or shared.</li>
+    <li><strong>Device IDs / Ad diagnostics:</strong> Collected by Google AdMob SDK solely for serving ads and fraud prevention (free tier only).</li>
+    <li><strong>Purchase history:</strong> Handled by Google Play Billing.</li>
+  </ul>
 
-  <h2>7. Changes & Contact</h2>
-  <p>If this policy is updated, changes will be posted on this page with an updated effective date. For support or privacy inquiries, please contact the developer via the Google Play Store listing support email.</p>
+  <h2>7. Contact</h2>
+  <p>For support or privacy inquiries, please contact the developer via the support email listed on the SpectralScan Pro Google Play Store page.</p>
 
   <footer>&copy; 2026 SpectralScan Pro</footer>
 </body>

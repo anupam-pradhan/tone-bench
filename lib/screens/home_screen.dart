@@ -155,6 +155,11 @@ class _HomeScreenState extends State<HomeScreen> {
         fftSize: engine.settings.fftSize,
       );
     } else if (action == 'frd') {
+      if (!billing.isPro && !ads.isDayPassActive) {
+        _showSnack('FRD export is a Pro feature — watch 3 videos today or unlock once!');
+        _openAdUnlock();
+        return;
+      }
       final snap = await engine.snapshotCurrentRta(
         customName: 'Export_${DateTime.now().hour}${DateTime.now().minute}',
       );
@@ -644,6 +649,8 @@ class _HomeScreenState extends State<HomeScreen> {
           engine: engine,
           logger: logger,
           theme: theme,
+          isProUnlocked: billing.isPro || ads.isDayPassActive,
+          onRequestUnlock: _openAdUnlock,
         );
     }
   }
