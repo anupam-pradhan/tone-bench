@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (never commit real secrets!)
+# Generate keystore:
+#   keytool -genkey -v -keystore ~/spectralscan-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=/absolute/path/to/spectralscan-upload.jks
