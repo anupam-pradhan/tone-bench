@@ -36,6 +36,12 @@ class DeviceService {
   static Future<void> noiseAlert(String title, String text) =>
       _call<bool>('noiseAlert', {'title': title, 'text': text});
 
+  static const privacyPolicyUrl = 'https://quickmediasolution.pages.dev/products/tonebench/privacy';
+
+  /// Opens the privacy policy in the browser. False when no browser took it.
+  static Future<bool> openPrivacyPolicy() async =>
+      await _call<bool>('openWebPage', {'url': privacyPolicyUrl}) ?? false;
+
   /// Whether the phone promises sound without its own processing. Null if unknown.
   static Future<bool?> supportsRawMicrophone() => _call<bool>('supportsRawMicrophone');
 

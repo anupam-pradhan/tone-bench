@@ -1,0 +1,1 @@
+Erste Version: Pegelmesser, Spektrum, Nachtprotokoll, Stimmgerät und Raumtests.

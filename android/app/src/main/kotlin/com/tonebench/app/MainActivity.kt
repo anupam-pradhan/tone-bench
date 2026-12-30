@@ -3,6 +3,7 @@ package com.tonebench.app
 import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -62,6 +63,9 @@ class MainActivity : FlutterActivity() {
                     }
                     "moveToBackground" -> result.success(moveTaskToBack(true))
                     "takeShortcut" -> result.success(shortcut.also { shortcut = null })
+                    "openWebPage" -> service(result) {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.text("url"))))
+                    }
                     "stopNoiseLog" -> service(result) { NoiseLogService.stop(this) }
                     "noiseAlert" -> service(result) {
                         NoiseLogService.alert(this, call.text("title"), call.text("text"))

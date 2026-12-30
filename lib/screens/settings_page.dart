@@ -314,6 +314,8 @@ class SettingsPage extends StatelessWidget {
                       'Sound is measured on this phone and is never uploaded. There are no ads and no tracking.',
                     ),
                   ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+                  onTap: () => _openPrivacyPolicy(context),
                 ),
                 ListTile(
                   leading: Icon(Icons.description_outlined, color: t.textSecondary),
@@ -326,6 +328,13 @@ class SettingsPage extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Without a browser the address itself is shown, so the policy is reachable.
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await DeviceService.openPrivacyPolicy()) return;
+    messenger.showSnackBar(const SnackBar(content: Text(DeviceService.privacyPolicyUrl)));
   }
 
   Widget _group(StudioThemePreset t, List<Widget> children) => AppCard(

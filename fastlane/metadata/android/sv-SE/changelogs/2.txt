@@ -1,0 +1,1 @@
+Första versionen: ljudmätare, spektrum, nattlogg, stämapparat och rumstester.

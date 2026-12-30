@@ -1,0 +1,1 @@
+Versi pertama: pengukur suara, spektrum, catatan malam, penyetem, dan uji ruangan.
