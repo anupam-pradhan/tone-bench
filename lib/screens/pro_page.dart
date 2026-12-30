@@ -32,6 +32,30 @@ class ProPage extends StatelessWidget {
     null => null,
   };
 
+  /// Only Google's reviewers are told about this, so it stays in English.
+  Future<void> _askReviewerCode(BuildContext context) async {
+    var code = '';
+    final messenger = ScaffoldMessenger.of(context);
+    final entered = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reviewer code'),
+        content: TextField(
+          autofocus: true,
+          autocorrect: false,
+          textCapitalization: TextCapitalization.characters,
+          onChanged: (value) => code = value,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Unlock')),
+        ],
+      ),
+    );
+    if (entered != true) return;
+    if (await billing.unlockForReview(code)) return;
+    messenger.showSnackBar(const SnackBar(content: Text('That code is not valid.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -101,12 +125,15 @@ class ProPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        tr('Buy once, keep forever'),
-                        style: TextStyle(
-                          color: t.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                      GestureDetector(
+                        onLongPress: () => _askReviewerCode(context),
+                        child: Text(
+                          tr('Buy once, keep forever'),
+                          style: TextStyle(
+                            color: t.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),

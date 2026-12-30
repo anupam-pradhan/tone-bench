@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,7 +10,15 @@ enum BillingProblem { storeUnavailable, purchaseFailed, nothingToRestore }
 
 /// One-time lifetime Pro purchase through Google Play Billing.
 class BillingService extends ChangeNotifier {
-  BillingService({bool startAsPro = false}) : _isPro = startAsPro;
+  BillingService({bool startAsPro = false, @visibleForTesting String? reviewerCodeHash})
+    : _isPro = startAsPro,
+      _reviewerCodeHash = reviewerCodeHash ?? _shippedReviewerCodeHash;
+
+  /// SHA-256 of the random code that lets Google's app reviewers open Pro
+  /// without paying. The code itself is never in the app or the repository.
+  static const _shippedReviewerCodeHash =
+      '158143f4074cff12b73424de40d414c8d023d3da2c9767027cbc3ce1cc34769a';
+  final String _reviewerCodeHash;
 
   /// Must match the in-app product ID in Google Play Console.
   static const String proProductId = 'tonebench_pro_lifetime';
@@ -109,6 +119,22 @@ class BillingService extends ChangeNotifier {
     }
   }
 
+  /// Opens Pro when [code] is the reviewer code. Spaces, dashes and case do not matter.
+  Future<bool> unlockForReview(String code) async {
+    final clean = code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+    if (sha256.convert(utf8.encode(clean)).toString() != _reviewerCodeHash) return false;
+    await _grantPro();
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _grantPro() async {
+    _isPro = true;
+    _problem = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_entitlementKey, true);
+  }
+
   void _begin() {
     _loading = true;
     _problem = null;
@@ -128,10 +154,7 @@ class BillingService extends ChangeNotifier {
       switch (p.status) {
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          _isPro = true;
-          _problem = null;
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setBool(_entitlementKey, true);
+          await _grantPro();
         case PurchaseStatus.error:
           _problem = BillingProblem.purchaseFailed;
         case PurchaseStatus.pending:
