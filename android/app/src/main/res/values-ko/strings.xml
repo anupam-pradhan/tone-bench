@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">소음 측정기</string>
+    <string name="shortcut_noise_log">소음 기록</string>
+    <string name="shortcut_tuner">튜너</string>
+</resources>

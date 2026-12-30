@@ -1,0 +1,1 @@
+Primera versión: sonómetro, espectro, registro nocturno, afinador y pruebas de sala.

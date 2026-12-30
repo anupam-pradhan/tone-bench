@@ -1,3 +1,9 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:tonebench/dsp/demo_signal_source.dart';
+import 'package:tonebench/models/analyzer_models.dart';
+import 'package:tonebench/services/audio_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,5 +45,52 @@ void installFakeAudioPlugins() {
       events[id]?.success({'event': 'audio.onSeekComplete'});
     }
     return null;
+  });
+}
+
+/// What the pretend microphone hears, by time in seconds. Null plays music.
+double Function(double t)? microphoneHears;
+
+/// A microphone that hears music, or one steady tone.
+void installFakeMicrophone() {
+  installFakeAudioPlugins();
+  final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
+  final music = DemoSignalSource(sampleRate: AudioEngine.sampleRate);
+  messenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.record/messages'), (
+    call,
+  ) async {
+    if (call.method == 'create') {
+      final id = (call.arguments as Map)['recorderId'];
+      Timer? feed;
+      var n = 0;
+      messenger.setMockStreamHandler(
+        EventChannel('com.llfbandit.record/events/$id'),
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      messenger.setMockStreamHandler(
+        EventChannel('com.llfbandit.record/eventsRecord/$id'),
+        MockStreamHandler.inline(
+          onListen: (_, sink) {
+            final block = Float64List(2048);
+            feed = Timer.periodic(const Duration(milliseconds: 42), (_) {
+              final tone = microphoneHears;
+              if (tone == null) music.nextBlock(block, DemoPreset.musicMix);
+              final pcm = Int16List(block.length);
+              for (int i = 0; i < block.length; i++, n++) {
+                final v = tone == null ? block[i] : tone(n / AudioEngine.sampleRate);
+                pcm[i] = (v.clamp(-1.0, 1.0) * 32767).round();
+              }
+              sink.success(pcm.buffer.asUint8List());
+            });
+          },
+          onCancel: (_) => feed?.cancel(),
+        ),
+      );
+    }
+    return switch (call.method) {
+      'hasPermission' || 'isRecording' => true,
+      'listInputDevices' => <Object?>[],
+      _ => null,
+    };
   });
 }

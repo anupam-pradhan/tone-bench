@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">ध्वनि मीटर</string>
+    <string name="shortcut_noise_log">शोर लॉग</string>
+    <string name="shortcut_tuner">ट्यूनर</string>
+</resources>

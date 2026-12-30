@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">Decibelímetro</string>
+    <string name="shortcut_noise_log">Registro de ruído</string>
+    <string name="shortcut_tuner">Afinador</string>
+</resources>

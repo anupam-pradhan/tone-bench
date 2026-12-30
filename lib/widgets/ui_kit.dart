@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/motion.dart';
@@ -28,7 +30,7 @@ class AppCard extends StatelessWidget {
     return Material(
       color: theme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: accent == null ? BorderSide.none : BorderSide(color: accent!, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
@@ -49,10 +51,10 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     header: true,
     child: Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      padding: const EdgeInsets.only(top: 24, bottom: 10),
       child: Text(
         text,
-        style: TextStyle(color: theme.textPrimary, fontSize: 15, fontWeight: FontWeight.w700),
+        style: TextStyle(color: theme.textPrimary, fontSize: 17, fontWeight: FontWeight.w700),
       ),
     ),
   );
@@ -96,16 +98,16 @@ class ChoiceRow<T> extends StatelessWidget {
         ),
     ];
     if (fill) {
-      return Row(
-        children: [
-          for (int i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: 1),
-            Expanded(child: children[i]),
-          ],
-        ],
+      return Container(
+        decoration: BoxDecoration(
+          color: theme.surfaceElevated,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [for (final c in children) Expanded(child: c)]),
       );
     }
-    return Wrap(spacing: 6, runSpacing: 2, children: children);
+    return Wrap(spacing: 8, runSpacing: 0, children: children);
   }
 }
 
@@ -148,7 +150,7 @@ class AppChip extends StatelessWidget {
         enabled: onTap != null,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(AppRadius.control),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Center(
@@ -156,12 +158,12 @@ class AppChip extends StatelessWidget {
               child: AnimatedContainer(
                 duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 180),
                 curve: Curves.easeOut,
-                height: 38,
+                height: 40,
                 width: expand ? double.infinity : null,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: BoxDecoration(
                   color: selected ? accent : theme.surfaceElevated,
-                  borderRadius: BorderRadius.circular(expand ? 0 : 3),
+                  borderRadius: BorderRadius.circular(expand ? 11 : AppRadius.control),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -178,7 +180,7 @@ class AppChip extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: fg,
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
@@ -351,11 +353,12 @@ class NoticeBar extends StatelessWidget {
         rise: -8,
         child: Container(
           width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
           decoration: BoxDecoration(
-            color: theme.surfaceElevated,
-            border: Border(left: BorderSide(color: color, width: 4)),
+            color: Color.alphaBlend(color.withValues(alpha: 0.16), theme.surface),
+            borderRadius: BorderRadius.circular(AppRadius.control),
           ),
-          padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+          padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
           child: Row(
             children: [
               Icon(icon, size: 19, color: color),
@@ -382,7 +385,7 @@ class NoticeBar extends StatelessWidget {
                 IconButton(
                   tooltip: tr('Close'),
                   onPressed: onClose,
-                  icon: Icon(Icons.close_sharp, size: 18, color: theme.textSecondary),
+                  icon: Icon(Icons.close_rounded, size: 18, color: theme.textSecondary),
                 ),
             ],
           ),
@@ -453,19 +456,26 @@ class _BrandPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final u = size.width / 32;
-    void box(double l, double t, double w, double h, Paint paint) =>
-        canvas.drawRect(Rect.fromLTWH(l * u, t * u, w * u, h * u), paint);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3 * u)),
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(8 * u)),
       Paint()..color = const Color(0xFFF2C230),
     );
     final ink = Paint()..color = const Color(0xFF17181A);
-    box(8, 13, 4, 7, ink);
-    box(14, 6, 4, 14, ink);
-    box(20, 10, 4, 10, ink);
-    box(5, 21.5, 22, 2.5, ink);
-    box(7, 24, 2.5, 3.5, ink);
-    box(22.5, 24, 2.5, 3.5, ink);
+    // The same shapes as in tool/make_icon.py: sound bars on a workbench.
+    void bar(double l, double t, double w, double h) => canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(l * u, t * u, w * u, h * u),
+        Radius.circular(math.min(w, h) / 2 * u),
+      ),
+      ink,
+    );
+    bar(6.6, 13.6, 3.2, 6.2);
+    bar(11.8, 8.6, 3.2, 11.2);
+    bar(17, 5.4, 3.2, 14.4);
+    bar(22.2, 11.2, 3.2, 8.6);
+    bar(4.6, 21.6, 22.8, 2.8);
+    bar(7, 22, 2.8, 5.6);
+    bar(22.2, 22, 2.8, 5.6);
   }
 
   @override
@@ -527,11 +537,10 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: theme.background,
     appBar: AppBar(
-      backgroundColor: theme.surface,
+      backgroundColor: theme.background,
       surfaceTintColor: Colors.transparent,
       foregroundColor: theme.textPrimary,
-      title: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-      shape: Border(bottom: BorderSide(color: theme.border)),
+      title: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
       actions: actions,
     ),
     body: SafeArea(

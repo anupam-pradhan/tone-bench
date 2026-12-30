@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:record/record.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -53,10 +53,10 @@ class SettingsPage extends StatelessWidget {
                 ),
                 _CalibrationFileTile(engine: engine, theme: t),
                 ListTile(
-                  leading: Icon(Icons.speed_sharp, color: t.textSecondary),
+                  leading: Icon(Icons.speed_rounded, color: t.textSecondary),
                   title: Text(tr('Adjust loudness readings')),
                   subtitle: Text(tr('Match a sound level meter you trust')),
-                  trailing: const Icon(Icons.chevron_right_sharp),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => openPage(context, SplCalibrationPage(engine: engine, theme: t)),
                 ),
                 _switch(
@@ -129,6 +129,12 @@ class SettingsPage extends StatelessWidget {
                   0.85,
                   1.3,
                   (v) => set(s.copyWith(labelScale: v)),
+                ),
+                _switch(
+                  tr('Turn the display upside down'),
+                  tr('Point the microphone at the sound and still read the screen'),
+                  s.upsideDown,
+                  (v) => set(s.copyWith(upsideDown: v)),
                 ),
                 _switch(
                   tr('Keep screen on'),
@@ -295,9 +301,9 @@ class SettingsPage extends StatelessWidget {
               SectionTitle(tr('Help and privacy'), theme: t),
               _group(t, [
                 ListTile(
-                  leading: Icon(Icons.help_outline_sharp, color: t.textSecondary),
+                  leading: Icon(Icons.help_outline_rounded, color: t.textSecondary),
                   title: Text(tr('How to use ToneBench')),
-                  trailing: const Icon(Icons.chevron_right_sharp),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => openPage(context, HelpPage(theme: t)),
                 ),
                 ListTile(
@@ -428,7 +434,7 @@ Widget _pick<T>(
 }) => ListTile(
   title: Text(title),
   subtitle: Text(label(selected)),
-  trailing: leading?.call(selected) ?? const Icon(Icons.unfold_more_sharp),
+  trailing: leading?.call(selected) ?? const Icon(Icons.unfold_more_rounded),
   onTap: () async {
     final choice = await chooseFrom<T>(
       context,
@@ -492,7 +498,7 @@ Future<T?> chooseFrom<T>(
                 ),
               ),
               selected: v == selected,
-              trailing: v == selected ? Icon(Icons.check_sharp, color: t.primary) : null,
+              trailing: v == selected ? Icon(Icons.check_rounded, color: t.primary) : null,
               onTap: () => Navigator.pop(ctx, v),
             ),
         ],
@@ -555,7 +561,7 @@ class _MicrophoneTileState extends State<_MicrophoneTile> {
     final chosen = widget.engine.settings.inputDeviceId;
     final active = _active;
     return ListTile(
-      leading: Icon(Icons.mic_sharp, color: widget.theme.textSecondary),
+      leading: Icon(Icons.mic_rounded, color: widget.theme.textSecondary),
       title: Text(tr('Microphone')),
       subtitle: Text(
         active == null
@@ -564,7 +570,7 @@ class _MicrophoneTileState extends State<_MicrophoneTile> {
                 'name': active == 'builtin' ? tr('phone microphone') : active,
               }),
       ),
-      trailing: const Icon(Icons.unfold_more_sharp),
+      trailing: const Icon(Icons.unfold_more_rounded),
       onTap: _choose,
     );
   }
@@ -605,17 +611,17 @@ class _CalibrationFileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cal = engine.calibration;
     return ListTile(
-      leading: Icon(Icons.tune_sharp, color: theme.textSecondary),
+      leading: Icon(Icons.tune_rounded, color: theme.textSecondary),
       title: Text(tr('Microphone correction file')),
       subtitle: Text(
         cal?.name ?? tr('Add the .txt or .cal file that came with your measurement microphone'),
       ),
       trailing: cal == null
-          ? const Icon(Icons.add_sharp)
+          ? const Icon(Icons.add_rounded)
           : IconButton(
               tooltip: tr('Remove'),
               onPressed: () => engine.importCalibration(null),
-              icon: const Icon(Icons.close_sharp),
+              icon: const Icon(Icons.close_rounded),
             ),
       onTap: () => _import(context),
     );

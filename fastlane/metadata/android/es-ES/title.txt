@@ -1,1 +1,1 @@
-ToneBench: analizador sonoro
+ToneBench: sonómetro en dB

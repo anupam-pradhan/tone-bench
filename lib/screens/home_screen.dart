@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -13,6 +15,7 @@ import 'package:tonebench/screens/tools_panel.dart';
 import 'package:tonebench/services/audio_engine.dart';
 import 'package:tonebench/services/export_service.dart';
 import 'package:tonebench/services/billing_service.dart';
+import 'package:tonebench/services/device_service.dart';
 import 'package:tonebench/services/review_service.dart';
 import 'package:tonebench/services/session_logger.dart';
 import 'package:tonebench/theme/app_themes.dart';
@@ -21,15 +24,16 @@ import 'package:tonebench/widgets/oscilloscope_view.dart';
 import 'package:tonebench/widgets/replay_bar.dart';
 import 'package:tonebench/widgets/rta_plot.dart';
 import 'package:tonebench/widgets/spectrogram_view.dart';
+import 'package:tonebench/widgets/tool_view.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
 import 'package:tonebench/widgets/motion.dart';
 
 enum HomeTab {
-  sound('Sound', Icons.graphic_eq_sharp),
-  room('Room', Icons.speaker_sharp),
-  meter('Meter', Icons.speed_sharp),
-  generator('Generator', Icons.volume_up_sharp),
-  tools('Tools', Icons.handyman_sharp);
+  meter('Meter', Icons.speed_rounded),
+  sound('Sound', Icons.graphic_eq_rounded),
+  room('Room', Icons.speaker_rounded),
+  generator('Generator', Icons.volume_up_rounded),
+  tools('Tools', Icons.handyman_rounded);
 
   const HomeTab(this.label, this.icon);
   final String label;
@@ -63,12 +67,43 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _exportKey = GlobalKey();
-  HomeTab _tab = HomeTab.sound;
+  HomeTab _tab = HomeTab.meter;
   SoundView _view = SoundView.spectrum;
   bool _cursorMode = false;
 
   /// Hides the controls, so the chart fills the screen.
   bool _fullChart = false;
+
+  late final _lifecycle = AppLifecycleListener(onResume: _openShortcut);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openShortcut());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Opens what was picked by holding the app icon.
+  Future<void> _openShortcut() async {
+    final name = await DeviceService.takeShortcut();
+    if (name == null || !mounted) return;
+    if (!settings.hasSeenOnboarding) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    switch (name) {
+      case 'meter':
+        setState(() => _tab = HomeTab.meter);
+      case 'noise_log':
+        await _tools(theme).open(context, LabTool.noiseLog);
+      case 'tuner':
+        await _tools(theme).open(context, LabTool.tuner);
+    }
+  }
 
   AudioEngine get engine => widget.engine;
   BillingService get billing => widget.billing;
@@ -100,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await engine.stopRecording();
       return;
     }
+    if (_logInTheWay()) return;
     if (!await requirePro(context, billing, engine) || !mounted) return;
     if (engine.isDemoActive) {
       showMessage(context, tr('Turn on the microphone to record.'));
@@ -130,6 +166,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Says why a button does nothing while a noise log needs the microphone.
+  bool _logInTheWay() {
+    if (!engine.isLoggingNoise) return false;
+    showMessage(context, tr('A noise log is running. Stop it first.'));
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -157,9 +200,15 @@ class _HomeScreenState extends State<HomeScreen> {
         final wide = window.width >= 760 || window.height < 480;
         final full = _fullChart && (_tab == HomeTab.sound || _tab == HomeTab.room);
         return PopScope(
-          canPop: !full,
+          // Leaving would end a running noise log, so the app only steps aside.
+          canPop: !full && !engine.isLoggingNoise,
           onPopInvokedWithResult: (popped, _) {
-            if (!popped) setState(() => _fullChart = false);
+            if (popped) return;
+            if (full) {
+              setState(() => _fullChart = false);
+            } else {
+              unawaited(DeviceService.moveToBackground());
+            }
           },
           child: Scaffold(
             backgroundColor: t.background,
@@ -189,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       backgroundColor: t.surfaceElevated,
                                       foregroundColor: t.textPrimary,
                                     ),
-                                    icon: const Icon(Icons.fullscreen_exit_sharp),
+                                    icon: const Icon(Icons.fullscreen_exit_rounded),
                                   ),
                                 ),
                             ],
@@ -217,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
           };
     return NoticeBar(
       theme: t,
-      icon: Icons.mic_off_sharp,
+      icon: Icons.mic_off_rounded,
       text: text,
       color: t.warning,
       actionLabel: tr('Use mic'),
@@ -230,18 +279,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ? (tr('Replay'), t.secondary)
         : engine.isRecordingClip
         ? (tr('Recording {n} s', {'n': engine.recordingSec.floor()}), t.danger)
+        : engine.isLoggingNoise
+        ? (tr('Noise log is running'), t.danger)
         : engine.isPaused
         ? (tr('Paused'), t.warning)
         : (engine.isDemoActive ? (tr('Demo'), t.warning) : (tr('Listening'), t.success));
     return Container(
-      color: t.surface,
-      padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       child: Row(
         children: [
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                const BrandMark(size: 28),
+                const SizedBox(width: 10),
                 Flexible(
                   flex: 3,
                   child: FittedBox(
@@ -250,14 +302,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       'ToneBench',
                       style: TextStyle(
                         color: t.textPrimary,
-                        fontSize: 18,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Container(width: 7, height: 7, color: color),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
                 const SizedBox(width: 6),
                 Flexible(
                   flex: 2,
@@ -282,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: tr('Settings'),
             onPressed: _openSettings,
-            icon: Icon(Icons.settings_sharp, color: t.textSecondary, size: 23),
+            icon: Icon(Icons.settings_rounded, color: t.textSecondary, size: 23),
           ),
         ],
       ),
@@ -307,12 +363,19 @@ class _HomeScreenState extends State<HomeScreen> {
       splSlow: engine.splSlow,
       splPeakHold: engine.splPeakHold,
       splLeq: engine.splLaeq,
-      dominantPeak: engine.dominantPeak,
       topPeaks: engine.topPeaks,
       splHistory: engine.splHistory,
       splMin: engine.splMinSession,
-      splMax: engine.splMaxSession,
-      onWeighting: (w) => engine.updateSettings(settings.copyWith(weighting: w)),
+      onWeighting: (w) {
+        if (engine.isLoggingNoise) {
+          showMessage(context, tr('Stop the noise log first.'));
+          return;
+        }
+        engine.updateSettings(settings.copyWith(weighting: w));
+      },
+      logging: engine.isLoggingNoise,
+      onOpenNoiseLog: () => _tools(t).open(context, LabTool.noiseLog),
+      onOpenTuner: () => _tools(t).open(context, LabTool.tuner),
       onReset: () {
         engine.resetPeakHold();
         engine.resetLaeq();
@@ -324,13 +387,11 @@ class _HomeScreenState extends State<HomeScreen> {
       onCalibrate: () => openPage(context, SplCalibrationPage(engine: engine, theme: t)),
     ),
     HomeTab.generator => GeneratorPanel(engine: engine, theme: t),
-    HomeTab.tools => ToolsPanel(
-      engine: engine,
-      logger: widget.sessionLogger,
-      theme: t,
-      billing: billing,
-    ),
+    HomeTab.tools => _tools(t),
   };
+
+  ToolsPanel _tools(StudioThemePreset t) =>
+      ToolsPanel(engine: engine, logger: widget.sessionLogger, theme: t, billing: billing);
 
   Widget _soundTab(StudioThemePreset t) => Column(
     children: [
@@ -429,14 +490,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final buttons = <Widget>[
       AppChip(
         theme: t,
-        icon: Icons.fullscreen_sharp,
+        icon: Icons.fullscreen_rounded,
         label: tr('Full screen'),
         onTap: () => setState(() => _fullChart = true),
       ),
       if (_view != SoundView.scope)
         AppChip(
           theme: t,
-          icon: Icons.touch_app_sharp,
+          icon: Icons.touch_app_rounded,
           label: tr('Read values'),
           selected: _cursorMode,
           onTap: () => setState(() => _cursorMode = !_cursorMode),
@@ -453,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         _menuChip<RtaDisplayStyle>(
           t,
-          icon: Icons.bar_chart_sharp,
+          icon: Icons.bar_chart_rounded,
           title: tr('Style'),
           values: RtaDisplayStyle.values,
           selected: s.rtaDisplayStyle,
@@ -462,7 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         _menuChip<PeakHoldMode>(
           t,
-          icon: Icons.vertical_align_top_sharp,
+          icon: Icons.vertical_align_top_rounded,
           title: tr('Peaks'),
           values: PeakHoldMode.values,
           selected: s.peakHoldMode,
@@ -472,7 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (s.peakHoldMode != PeakHoldMode.off)
           AppChip(
             theme: t,
-            icon: Icons.refresh_sharp,
+            icon: Icons.refresh_rounded,
             label: tr('Reset peaks'),
             onTap: engine.resetPeakHold,
           ),
@@ -480,14 +541,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_view == SoundView.waterfall) ...[
         AppChip(
           theme: t,
-          icon: Icons.straighten_sharp,
+          icon: Icons.straighten_rounded,
           label: tr('Even Hz spacing'),
           selected: s.spectrogramLinear,
           onTap: () => engine.updateSettings(s.copyWith(spectrogramLinear: !s.spectrogramLinear)),
         ),
         AppChip(
           theme: t,
-          icon: Icons.clear_all_sharp,
+          icon: Icons.clear_all_rounded,
           label: tr('Clear'),
           onTap: engine.clearSpectrogram,
         ),
@@ -496,8 +557,8 @@ class _HomeScreenState extends State<HomeScreen> {
         AppChip(
           theme: t,
           icon: engine.isRecordingClip
-              ? Icons.stop_sharp
-              : (billing.isPro ? Icons.fiber_manual_record_sharp : Icons.lock_outline_sharp),
+              ? Icons.stop_rounded
+              : (billing.isPro ? Icons.fiber_manual_record_rounded : Icons.lock_outline_rounded),
           label: engine.isRecordingClip ? tr('Stop recording') : tr('Record'),
           selected: engine.isRecordingClip,
           color: t.danger,
@@ -505,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       AppChip(
         theme: t,
-        icon: Icons.layers_sharp,
+        icon: Icons.layers_rounded,
         label: tr('Measurements'),
         onTap: _openMeasurements,
       ),
@@ -518,14 +579,14 @@ class _HomeScreenState extends State<HomeScreen> {
             PopupMenuItem(value: 'csv', child: Text(tr('Spectrum values (CSV)'))),
         ],
         child: IgnorePointer(
-          child: AppChip(theme: t, icon: Icons.ios_share_sharp, label: tr('Share'), onTap: () {}),
+          child: AppChip(theme: t, icon: Icons.ios_share_rounded, label: tr('Share'), onTap: () {}),
         ),
       ),
     ];
 
     return Container(
       color: t.surface,
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           const SizedBox(width: 6),
@@ -533,6 +594,7 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: engine.isPaused ? tr('Resume') : tr('Pause'),
             onPressed: () {
               HapticFeedback.selectionClick();
+              if (_logInTheWay()) return;
               engine.togglePause();
             },
             style: IconButton.styleFrom(
@@ -543,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: const Duration(milliseconds: 180),
               transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
               child: Icon(
-                engine.isPaused ? Icons.play_arrow_sharp : Icons.pause_sharp,
+                engine.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
                 key: ValueKey(engine.isPaused),
                 size: 22,
               ),
@@ -587,11 +649,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _bottomNav(StudioThemePreset t) => NavigationBarTheme(
     data: NavigationBarThemeData(
       backgroundColor: t.surface,
-      indicatorColor: Colors.transparent,
+      indicatorColor: t.primary,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
-          color: states.contains(WidgetState.selected) ? t.primary : t.textSecondary,
+          color: states.contains(WidgetState.selected) ? t.textPrimary : t.textSecondary,
           fontSize: 12,
           overflow: TextOverflow.ellipsis,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
@@ -600,12 +662,12 @@ class _HomeScreenState extends State<HomeScreen> {
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           size: 23,
-          color: states.contains(WidgetState.selected) ? t.primary : t.textSecondary,
+          color: states.contains(WidgetState.selected) ? onAccent(t) : t.textSecondary,
         ),
       ),
     ),
     child: NavigationBar(
-      height: 62,
+      height: 70,
       selectedIndex: _tab.index,
       onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
       destinations: [
@@ -628,8 +690,8 @@ class _HomeScreenState extends State<HomeScreen> {
     onDestinationSelected: (i) => _setTab(HomeTab.values[i]),
     labelType: NavigationRailLabelType.all,
     scrollable: true,
-    indicatorColor: Colors.transparent,
-    selectedIconTheme: IconThemeData(color: t.primary),
+    indicatorColor: t.primary,
+    selectedIconTheme: IconThemeData(color: onAccent(t)),
     unselectedIconTheme: IconThemeData(color: t.textSecondary),
     selectedLabelTextStyle: TextStyle(color: t.primary, fontSize: 12, fontWeight: FontWeight.w700),
     unselectedLabelTextStyle: TextStyle(color: t.textSecondary, fontSize: 12),

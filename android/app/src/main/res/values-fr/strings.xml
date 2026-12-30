@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">Sonomètre</string>
+    <string name="shortcut_noise_log">Journal de bruit</string>
+    <string name="shortcut_tuner">Accordeur</string>
+</resources>

@@ -1,7 +1,9 @@
-package com.tonebench.analyzer
+package com.tonebench.app
 
+import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,10 +12,29 @@ import io.flutter.plugin.common.MethodChannel
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
-    private val channelName = "com.tonebench.analyzer/device"
+    private val channelName = "com.tonebench.app/device"
 
     private val audioManager: AudioManager
         get() = getSystemService(AUDIO_SERVICE) as AudioManager
+
+    /** The app icon shortcut that has not been opened yet. */
+    private var shortcut: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) readShortcut(intent)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readShortcut(intent)
+    }
+
+    private fun readShortcut(intent: Intent) {
+        // Opening from the recent apps repeats the old intent.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        shortcut = intent.getStringExtra("shortcut")
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,9 +57,34 @@ class MainActivity : FlutterActivity() {
                     )
                     "activeMicrophone" -> result.success(activeMicrophone())
                     "decodeAudio" -> decodeAudio(call, result)
+                    "startNoiseLog" -> service(result) {
+                        NoiseLogService.start(this, call.text("title"), call.text("text"))
+                    }
+                    "moveToBackground" -> result.success(moveTaskToBack(true))
+                    "takeShortcut" -> result.success(shortcut.also { shortcut = null })
+                    "stopNoiseLog" -> service(result) { NoiseLogService.stop(this) }
+                    "noiseAlert" -> service(result) {
+                        NoiseLogService.alert(this, call.text("title"), call.text("text"))
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        // Nothing measures once the screen is gone for good.
+        if (isFinishing) NoiseLogService.stop(this)
+        super.onDestroy()
+    }
+
+    private fun MethodCall.text(name: String) = argument<String>(name).orEmpty()
+
+    /** Android refuses a background microphone in some states; report that. */
+    private fun service(result: MethodChannel.Result, action: () -> Unit) {
+        runCatching(action).fold(
+            { result.success(true) },
+            { result.error("service", it.message, null) },
+        )
     }
 
     private fun activeMicrophone(): String? {

@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 class DeviceService {
   DeviceService._();
 
-  static const _channel = MethodChannel('com.tonebench.analyzer/device');
+  static const _channel = MethodChannel('com.tonebench.app/device');
 
   static Future<T?> _call<T>(String method, [Map<String, Object?>? args]) async {
     try {
@@ -19,6 +19,22 @@ class DeviceService {
 
   static Future<void> setKeepScreenOn(bool enable) =>
       _call<bool>('setKeepScreenOn', {'enable': enable});
+
+  /// Lets the microphone run with the screen off, and shows a notification.
+  static Future<bool> startNoiseLog(String title, String text) async =>
+      await _call<bool>('startNoiseLog', {'title': title, 'text': text}) ?? false;
+
+  /// Leaves the app running behind the home screen.
+  static Future<void> moveToBackground() => _call<bool>('moveToBackground');
+
+  /// The app icon shortcut that opened the app, once. Null for a normal start.
+  static Future<String?> takeShortcut() => _call<String>('takeShortcut');
+
+  static Future<void> stopNoiseLog() => _call<bool>('stopNoiseLog');
+
+  /// A silent notification that vibrates.
+  static Future<void> noiseAlert(String title, String text) =>
+      _call<bool>('noiseAlert', {'title': title, 'text': text});
 
   /// Whether the phone promises sound without its own processing. Null if unknown.
   static Future<bool?> supportsRawMicrophone() => _call<bool>('supportsRawMicrophone');

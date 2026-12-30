@@ -1,1 +1,1 @@
-Mira el sonido en vivo, mide salas y altavoces y lee el volumen. Sin anuncios.
+Analizador de espectro, afinador y registro de ruido nocturno. Sin anuncios.

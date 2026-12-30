@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">Pengukur suara</string>
+    <string name="shortcut_noise_log">Log kebisingan</string>
+    <string name="shortcut_tuner">Penala</string>
+</resources>

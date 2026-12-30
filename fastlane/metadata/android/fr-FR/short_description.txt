@@ -1,1 +1,1 @@
-Voyez le son en direct, mesurez pièces et enceintes, lisez le volume. Sans pub.
+Analyseur de spectre, accordeur et journal de bruit nocturne. Sans pub.

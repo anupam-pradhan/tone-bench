@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart'
+import 'package:material_ui/material_ui.dart'
     show
         Color,
         Size,
@@ -55,12 +55,12 @@ class ReportService {
     );
 
     final date = _date(now ?? DateTime.now());
-    final title = await _text(project?.name ?? tr('Room sound report'), 22, _ink, bold: true);
-    final made = await _text(tr('Made with ToneBench on {date}', {'date': date}), 10, _soft);
+    final title = await text(project?.name ?? tr('Room sound report'), 22, _ink, bold: true);
+    final made = await text(tr('Made with ToneBench on {date}', {'date': date}), 10, _soft);
     final notes = project == null || project.notes.isEmpty
         ? null
-        : await _text(project.notes, 11, _ink);
-    final chartTitle = await _text(tr('Level by frequency'), 13, _ink, bold: true);
+        : await text(project.notes, 11, _ink);
+    final chartTitle = await text(tr('Level by frequency'), 13, _ink, bold: true);
 
     final headers = [
       tr('Measurement'),
@@ -69,11 +69,11 @@ class ReportService {
       tr('Bass peak'),
       tr('Echo time'),
     ];
-    final headerCells = [for (final h in headers) await _text(h, 9, _soft, width: 100)];
+    final headerCells = [for (final h in headers) await text(h, 9, _soft, width: 100)];
     final rows = <pw.TableRow>[];
     for (final (i, c) in shown.indexed) {
       final r = DspEngine.analyzeRoomResponse(c);
-      final name = await _text(
+      final name = await text(
         c.isDemo ? '${c.name} (${tr('Demo')})' : c.name,
         10,
         PdfColor.fromInt(_lineColors[i].toARGB32()),
@@ -90,14 +90,14 @@ class ReportService {
               '${r.worstModeHz.round()} Hz, ${r.worstModeDb.toStringAsFixed(1)} dB',
               c.metrics == null ? '-' : '${(c.metrics!.rt60Ms / 1000).toStringAsFixed(2)} s',
             ])
-              _cell(await _text(v, 10, _ink)),
+              _cell(await text(v, 10, _ink)),
           ],
         ),
       );
     }
 
     final bands = PeqOptimizer.computeAutoPeq(curve: shown.first, target: target);
-    final eqTitle = await _text(
+    final eqTitle = await text(
       tr('Suggested EQ for {name}', {'name': shown.first.name}),
       13,
       _ink,
@@ -105,13 +105,13 @@ class ReportService {
     );
     final eqRows = [
       for (final b in bands)
-        await _text(
+        await text(
           '${b.frequencyHz.round()} Hz   ${b.gainDb >= 0 ? '+' : ''}${b.gainDb.toStringAsFixed(1)} dB   Q ${b.q.toStringAsFixed(1)}',
           10,
           _ink,
         ),
     ];
-    final caution = await _text(
+    final caution = await text(
       shown.any((c) => c.isDemo)
           ? tr('This report includes demo data that does not describe a real room.')
           : tr('Measured with a phone. Use it as a guide, not as a certified test.'),
@@ -173,7 +173,7 @@ class ReportService {
 
   /// The PDF fonts only cover Western European letters. Any other text, such as
   /// Hindi or Japanese, is drawn by the phone and placed as a sharp picture.
-  static Future<pw.Widget> _text(
+  static Future<pw.Widget> text(
     String text,
     double size,
     PdfColor color, {

@@ -1,1 +1,1 @@
-ToneBench: Klanganalyse
+ToneBench: Schallpegelmesser

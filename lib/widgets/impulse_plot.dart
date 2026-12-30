@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/models/analyzer_models.dart';

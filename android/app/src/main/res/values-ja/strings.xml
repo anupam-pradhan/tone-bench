@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">騒音計</string>
+    <string name="shortcut_noise_log">騒音の記録</string>
+    <string name="shortcut_tuner">チューナー</string>
+</resources>

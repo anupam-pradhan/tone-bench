@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/theme/app_themes.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
@@ -92,7 +92,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.mic_sharp, color: t.primary, size: 22),
+                              Icon(Icons.mic_rounded, color: t.primary, size: 22),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(

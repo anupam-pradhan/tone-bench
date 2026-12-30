@@ -1,4 +1,15 @@
-O ToneBench transforma seu celular em ferramentas para medir som. Sem anúncios, sem rastreamento, e seu som fica no celular.
+Medidor de decibéis, analisador de espectro, afinador e registro de ruído em um só app. O ToneBench transforma seu celular em ferramentas para medir som. Sem anúncios, sem rastreamento, e seu som fica no celular.
+
+REGISTRE O RUÍDO A NOITE TODA
+• Continua medindo com a tela desligada e anota a hora de cada momento alto
+• Aviso silencioso com vibração quando o som passa do seu limite
+• Salva só os níveis, nunca o som. Compartilhe um PDF ou uma tabela
+• Anote com um toque música, vozes, passos ou um cachorro, com a hora exata
+
+MAIS FERRAMENTAS
+• Afinador para violão, guitarra, baixo, ukulele, violino e violoncelo
+• Iguale as caixas esquerda e direita e descubra microfonia no palco
+• Tela de cabeça para baixo para apontar o microfone para o som
 
 VEJA O SOM AO VIVO
 • Espectro com linhas de média e picos

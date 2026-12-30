@@ -1,1 +1,1 @@
-ToneBench: Sound Analyzer
+ToneBench: Decibel Sound Meter

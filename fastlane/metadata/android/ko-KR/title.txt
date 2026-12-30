@@ -1,1 +1,1 @@
-ToneBench: 소리 측정과 분석
+ToneBench: 소음 측정기 데시벨

@@ -1,1 +1,1 @@
-ToneBench：音の測定と分析
+ToneBench：騒音計・デシベル測定

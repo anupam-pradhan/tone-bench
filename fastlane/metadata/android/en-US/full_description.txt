@@ -1,28 +1,36 @@
-ToneBench turns your phone into a set of sound measuring tools. It has no ads and no tracking, and your sound stays on your phone.
+Decibel meter, spectrum analyzer, tuner and noise log in one app. ToneBench turns your phone into a set of sound measuring tools. It has no ads and no tracking, and your sound stays on your phone.
+
+LOG NOISE, EVEN OVERNIGHT
+• Keeps measuring with the screen off, for minutes or a whole night
+• Marks every loud moment with its time
+• Can tell you with a silent, vibrating notification when it gets too loud
+• Average, background level and share of a day's recommended noise
+• Saves loudness numbers only, never the sound. Share a PDF report or a table
+• Noisy neighbors? Add a note to each log and keep a noise diary
+• Tap once to note music, voices, footsteps or a dog, with the exact time
 
 SEE SOUND LIVE
-• Spectrum with average and peak lines
-• Waterfall that shows how sound changes over time
-• Scope for the shape of the wave
-• Full-screen charts, upright or sideways, with labels you can move
+• Spectrum with average and peak lines, waterfall and scope
+• Pinch to zoom, read values, full-screen charts
+• Turn the display upside down to point the microphone at the sound
 
 MEASURE ROOMS AND SPEAKERS
 • Play a sweep and see which tones are too strong or weak
 • A check after every sweep tells you if it was noisy or too loud
 • Echo time overall and by pitch
+• Match left and right speakers, and find feedback on stage
 
-READ, TUNE AND TEST
-• Loudness meter with A, C and Z settings
-• Tuner and strongest tones
+METER, TUNER AND TEST TONES
+• Lowest, average and highest decibels with A, C and Z settings, compared with everyday sounds
+• Tuner for guitar, bass, ukulele, violin and cello, with your own concert pitch
 • Test tones, pink, white and brown noise, and a speaker polarity check
-• Room resonance calculator, distortion, 31 bands and noise log
-• Engine and fan speed estimated from sound
+• Room resonances, distortion, 31 bands, engine and fan speed
 
 BETTER ACCURACY
 • Raw microphone sound on phones that support it
 • USB microphones and correction files
 
-PRO, ONE PAYMENT
+PRO, ONE PAYMENT, NO SUBSCRIPTION
 • Averaged sweeps, projects with notes, before and after
 • PDF reports and automatic EQ, with filters for equalizers and convolution players
 • Shading that shows which parts of a sweep are uncertain

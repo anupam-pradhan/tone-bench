@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_meter">Sound meter</string>
+    <string name="shortcut_noise_log">Noise log</string>
+    <string name="shortcut_tuner">Tuner</string>
+</resources>

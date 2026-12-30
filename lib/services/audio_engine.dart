@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 import 'package:tonebench/dsp/acoustics_lab.dart';
 import 'package:tonebench/dsp/audio_clip.dart';
@@ -11,6 +12,7 @@ import 'package:tonebench/dsp/curve_math.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/dsp/signal_generator.dart';
 import 'package:tonebench/dsp/sweep_check.dart';
+import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/models/analyzer_models.dart';
 import 'package:tonebench/services/device_service.dart';
 import 'package:tonebench/services/session_logger.dart';
@@ -67,6 +69,9 @@ class AudioEngine extends ChangeNotifier {
   // Ring buffer for incoming audio samples (max FFT size 16384)
   final Float64List _ringBuffer = Float64List(32768);
   int _ringWritePos = 0;
+
+  /// Samples that arrived since the last frame was measured.
+  int _unmetered = 0;
   int _samplesAvailable = 0;
 
   // Spectrum buffers
@@ -96,10 +101,18 @@ class AudioEngine extends ChangeNotifier {
   double _crestFactorDb = 0.0;
   final List<double> _splHistory = [];
   double _splHistoryAccum = 0.0;
-  double _splLogAccum = 0.0;
+  double _logSec = 0.0;
+  double _logEnergy = 0.0;
+  double _logHighest = 0.0;
+  DateTime _lastMicRetry = DateTime.now();
+  bool _inBackground = false;
+  bool _backgroundLog = false;
+  bool _alertOnLoud = false;
+  DateTime? _lastAlert;
+  static const _alertPause = Duration(minutes: 1);
   double _splMinSession = 140.0;
-  double _splMaxSession = 0.0;
   Float64List _latestWaveform = Float64List(2048);
+  Float64List _liveSpectrum = Float64List(2049)..fillRange(0, 2049, -140);
   ThdResult _thdResult = const ThdResult(
     fundamentalHz: 0,
     fundamentalDb: -120,
@@ -201,8 +214,10 @@ class AudioEngine extends ChangeNotifier {
   double get splLaeq => _laeqDb + _settings.splCalibrationOffset;
   List<double> get splHistory => List.unmodifiable(_splHistory);
   double get splMinSession => _splMinSession > 130 ? splFast : _splMinSession;
-  double get splMaxSession => _splMaxSession < 1 ? splFast : _splMaxSession;
   Float64List get latestWaveform => _latestWaveform;
+
+  /// The newest spectrum without any smoothing.
+  Float64List get liveSpectrum => _liveSpectrum;
   ThdResult get thdResult => _thdResult;
 
   PeakInfo get dominantPeak => _dominantPeak;
@@ -250,6 +265,7 @@ class AudioEngine extends ChangeNotifier {
     } catch (_) {}
 
     DeviceService.setKeepScreenOn(_settings.keepScreenOn);
+    if (_settings.upsideDown) _applyOrientation();
     // The microphone question waits until onboarding has explained it.
     if (_settings.hasSeenOnboarding) await start();
     notifyListeners();
@@ -281,10 +297,21 @@ class AudioEngine extends ChangeNotifier {
       _startDemoFeed();
     }
 
+    _startFrameTimer(const Duration(milliseconds: 33));
+    notifyListeners();
+  }
+
+  /// Turned over, the microphone at the bottom of the phone faces the sound.
+  void _applyOrientation() => unawaited(
+    SystemChrome.setPreferredOrientations(
+      _settings.upsideDown ? const [DeviceOrientation.portraitDown] : const [],
+    ),
+  );
+
+  void _startFrameTimer(Duration step) {
     _lastFrameTime = DateTime.now();
     _frameTimer?.cancel();
-    _frameTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _processFrame());
-    notifyListeners();
+    _frameTimer = Timer.periodic(step, (_) => _processFrame());
   }
 
   Future<void> stop() async {
@@ -297,6 +324,13 @@ class AudioEngine extends ChangeNotifier {
   }
 
   Future<void> handleLifecycleChange(bool inBackground) async {
+    _inBackground = inBackground;
+    if (inBackground && isLoggingNoise) {
+      if (_recordingClip) _finishRecording();
+      // Slower steps save battery while nobody is looking at the charts.
+      _startFrameTimer(const Duration(milliseconds: 80));
+      return;
+    }
     if (inBackground && _sweepRunning) _sweepAborted = true;
     if (inBackground && _replaying) pauseReplay();
     if (inBackground && _settings.autoReleaseMicInBackground) _finishRecording();
@@ -313,9 +347,7 @@ class AudioEngine extends ChangeNotifier {
       } else if (_settings.useDemoMode) {
         _startDemoFeed();
       }
-      _lastFrameTime = DateTime.now();
-      _frameTimer?.cancel();
-      _frameTimer = Timer.periodic(const Duration(milliseconds: 33), (_) => _processFrame());
+      _startFrameTimer(const Duration(milliseconds: 33));
       notifyListeners();
     }
   }
@@ -468,10 +500,54 @@ class AudioEngine extends ChangeNotifier {
     _ringBuffer[_ringWritePos] = sample;
     _ringWritePos = (_ringWritePos + 1) & (_ringBuffer.length - 1);
     if (_samplesAvailable < _ringBuffer.length) _samplesAvailable++;
+    _unmetered++;
     if (_capturingSweep) {
       _sweepRecordedSamples.add(sample);
     }
     if (_recordingClip) _recordSample(sample);
+  }
+
+  /// Loudness from the FFT bins, so that A, C and Z weighting count.
+  double _weightedLevel(Float64List bins) {
+    double power = 0.0;
+    for (int i = 1; i < bins.length - 1; i++) {
+      power += math.pow(10.0, bins[i] / 10.0).toDouble();
+    }
+    if (power <= 1e-16) return -120.0;
+    final bandwidth = DspEngine.getWindowNoiseBandwidth(_settings.fftSize, _settings.windowType);
+    return (10.0 * DspEngine.log10(power * 0.5 / bandwidth)).clamp(-120.0, 0.0);
+  }
+
+  /// The average level of all sound since the last frame. One short window
+  /// would skip most of it when frames are far apart, and miss a bang.
+  double _levelSinceLastFrame(double newestDb) {
+    final size = _settings.fftSize;
+    final fresh = math.min(_unmetered, _samplesAvailable);
+    _unmetered = 0;
+    if (fresh <= size) return newestDb;
+    final hop = size ~/ 2;
+    final mask = _ringBuffer.length - 1;
+    double energy = math.pow(10.0, newestDb / 10.0).toDouble();
+    int windows = 1;
+    for (int back = hop; back + hop <= fresh && back + size <= _samplesAvailable; back += hop) {
+      final frame = Float64List(size);
+      final start = _ringWritePos - back - size;
+      for (int i = 0; i < size; i++) {
+        frame[i] = _ringBuffer[(start + i) & mask];
+      }
+      final bins = DspEngine.computeMagnitudeDb(
+        samples: frame,
+        fftSize: size,
+        sampleRate: sampleRate,
+        windowType: _settings.windowType,
+        weighting: _settings.weighting,
+        calibration: _settings.applyMicCalibration ? _calibration : null,
+        floorDb: -160.0,
+      );
+      energy += math.pow(10.0, _weightedLevel(bins) / 10.0);
+      windows++;
+    }
+    return (10.0 * DspEngine.log10(math.max(1e-16, energy / windows))).clamp(-120.0, 0.0);
   }
 
   void _processFrame() {
@@ -514,20 +590,9 @@ class AudioEngine extends ChangeNotifier {
       floorDb: -160.0,
     );
 
-    // Compute weighted broadband RMS energy from FFT bins for accurate A/C/Z metering
-    double weightedPower = 0.0;
-    for (int i = 1; i < rawDb.length - 1; i++) {
-      weightedPower += math.pow(10.0, rawDb[i] / 10.0).toDouble();
-    }
-    final weightedDb = weightedPower > 1e-16
-        ? (10.0 *
-                  DspEngine.log10(
-                    weightedPower *
-                        0.5 /
-                        DspEngine.getWindowNoiseBandwidth(fftSize, _settings.windowType),
-                  ))
-              .clamp(-120.0, 0.0)
-        : -120.0;
+    _liveSpectrum = rawDb;
+
+    final weightedDb = _levelSinceLastFrame(_weightedLevel(rawDb));
 
     // IEC 61672 Fast (125 ms) and Slow (1000 ms) time constants
     final fastAlpha = 1.0 - math.exp(-dt / 0.125);
@@ -551,7 +616,6 @@ class AudioEngine extends ChangeNotifier {
     final curSpl = splFast.clamp(0.0, 140.0);
     if (_laeqCount > 4) {
       if (curSpl < _splMinSession) _splMinSession = curSpl;
-      if (curSpl > _splMaxSession) _splMaxSession = curSpl;
     }
     _splHistoryAccum += dt;
     if (_splHistoryAccum >= 0.25) {
@@ -597,23 +661,104 @@ class AudioEngine extends ChangeNotifier {
     _topPeaks = DspEngine.findTopPeaks(rawDb, sampleRate, fftSize, count: 4);
     _thdResult = AcousticsLab.analyzeThd(rawDb, sampleRate, fftSize);
 
-    // Log 1 Hz sample into persistent SessionLogger when active
-    if (sessionLogger != null && sessionLogger!.isRecording && !_replaying) {
-      _splLogAccum += dt;
-      if (_splLogAccum >= 1.0) {
-        _splLogAccum = 0.0;
-        sessionLogger!.recordSample(
-          splDb: splFast,
-          peakDb: splPeak,
-          dominantHz: _dominantPeak.frequency,
-        );
-      }
-    }
+    _feedNoiseLog(weightedDb, dt);
+    if (_inBackground) return;
 
     // Append a column to the scrolling spectrogram waterfall
     _pushSpectrogramColumn(rawDb, dt);
 
     notifyListeners();
+  }
+
+  bool get isLoggingNoise => sessionLogger?.isRecording ?? false;
+
+  /// Starts a noise log that keeps running with the screen off. Returns false
+  /// when there is no real microphone sound to log.
+  Future<bool> startNoiseLog({required double limitDb, bool alert = false}) async {
+    final logger = sessionLogger;
+    if (logger == null || isLoggingNoise || isDemoActive || _replaying) return false;
+    if (_recordingClip) _finishRecording();
+    if (_isPaused) togglePause();
+    _logSec = _logEnergy = _logHighest = 0;
+    _alertOnLoud = alert;
+    _lastAlert = null;
+    logger.startSession(weighting: _settings.weighting.name.toUpperCase(), limitDb: limitDb);
+    // Without this notification Android mutes the microphone in the background.
+    _backgroundLog = await DeviceService.startNoiseLog(
+      tr('Noise log is running'),
+      tr('Only loudness numbers are saved, not the sound.'),
+    );
+    notifyListeners();
+    return true;
+  }
+
+  /// False when the phone refused to keep the running log alive in the
+  /// background, so that the app can say so.
+  bool get noiseLogSurvivesBackground => _backgroundLog;
+
+  Future<SplSessionRecord?> stopNoiseLog() async {
+    final saved = await sessionLogger?.stopAndSave();
+    await DeviceService.stopNoiseLog();
+    _backgroundLog = false;
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> _restartMicrophone() async {
+    await _stopMicrophone();
+    await _tryStartMicrophone();
+    notifyListeners();
+  }
+
+  /// Averages the energy of each second, so short bangs are not missed.
+  void _feedNoiseLog(double weightedDb, double dt) {
+    final logger = sessionLogger;
+    if (logger == null || !logger.isRecording) return;
+    if (isDemoActive || _replaying) {
+      // A phone call can take the microphone away. Try to get it back.
+      if (!_replaying && DateTime.now().difference(_lastMicRetry).inSeconds >= 10) {
+        _lastMicRetry = DateTime.now();
+        unawaited(_restartMicrophone());
+      }
+      return;
+    }
+    _logSec += dt;
+    _logEnergy += dt * math.pow(10.0, weightedDb / 10.0);
+    _logHighest = math.max(_logHighest, splFast);
+    if (_logSec < 1.0) return;
+    logger.recordSample(
+      splDb:
+          10 * DspEngine.log10(math.max(1e-16, _logEnergy / _logSec)) +
+          _settings.splCalibrationOffset,
+      peakDb: _logHighest,
+      dominantHz: _dominantPeak.frequency,
+      seconds: _logSec,
+    );
+    _alertIfLoud(_logHighest, logger.limitDb);
+    _logSec = _logEnergy = _logHighest = 0;
+  }
+
+  void _alertIfLoud(double highest, double limit) {
+    if (!_alertOnLoud || highest < limit) return;
+    final now = DateTime.now();
+    if (_lastAlert != null && now.difference(_lastAlert!) < _alertPause) return;
+    _lastAlert = now;
+    unawaited(
+      DeviceService.noiseAlert(
+        tr('Louder than {n} dB', {'n': limit.round()}),
+        '${highest.round()} dB',
+      ),
+    );
+  }
+
+  /// The newest [count] samples, for tools that do their own analysis.
+  Float64List recentSamples(int count) {
+    final out = Float64List(count);
+    final mask = _ringBuffer.length - 1;
+    for (int i = 0; i < count; i++) {
+      out[i] = _ringBuffer[(_ringWritePos - count + i) & mask];
+    }
+    return out;
   }
 
   void _pushSpectrogramColumn(Float64List rawDb, double dt) {
@@ -663,6 +808,8 @@ class AudioEngine extends ChangeNotifier {
       _isPaused ? playReplay() : pauseReplay();
       return;
     }
+    // A paused log would look complete with a hole in it.
+    if (isLoggingNoise && !_isPaused) return;
     _isPaused = !_isPaused;
     notifyListeners();
   }
@@ -678,6 +825,7 @@ class AudioEngine extends ChangeNotifier {
     _laeqSumPower = 0.0;
     _laeqCount = 0;
     _laeqDb = _fastLevelDb;
+    _splMinSession = 140.0;
     notifyListeners();
   }
 
@@ -688,14 +836,20 @@ class AudioEngine extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateSettings(AppSettings newSettings) {
+  void updateSettings(AppSettings requested) {
+    // One log must not mix two ways of weighting sound, or real and demo sound.
+    final newSettings = isLoggingNoise
+        ? requested.copyWith(weighting: _settings.weighting, useDemoMode: _settings.useDemoMode)
+        : requested;
     final fftChanged = newSettings.fftSize != _settings.fftSize;
     final demoChanged = newSettings.useDemoMode != _settings.useDemoMode;
     final keepOnChanged = newSettings.keepScreenOn != _settings.keepScreenOn;
     final specScaleChanged = newSettings.spectrogramLinear != _settings.spectrogramLinear;
 
+    final wasUpsideDown = _settings.upsideDown;
     _settings = newSettings;
 
+    if (newSettings.upsideDown != wasUpsideDown) _applyOrientation();
     if (keepOnChanged) DeviceService.setKeepScreenOn(newSettings.keepScreenOn);
     if (fftChanged) {
       _allocateSpectrumBuffers(_settings.fftSize);
@@ -751,7 +905,7 @@ class AudioEngine extends ChangeNotifier {
   double get replayPositionSec => _replayPos / sampleRate;
 
   void startRecording() {
-    if (_recordingClip || _replaying || isDemoActive) return;
+    if (_recordingClip || _replaying || isDemoActive || isLoggingNoise) return;
     _clipBlocks.clear();
     _clipLength = 0;
     _isPaused = false;
@@ -795,7 +949,8 @@ class AudioEngine extends ChangeNotifier {
 
   /// Puts [clip] on the charts in place of the microphone.
   Future<void> openClip(AudioClip clip, {bool play = true}) async {
-    if (_sweepRunning) return;
+    // A clip takes the place of the microphone, which a noise log needs.
+    if (_sweepRunning || isLoggingNoise) return;
     if (_generatorPlaying) await toggleGenerator();
     _recordingClip = false;
     _clip = clip;

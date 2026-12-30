@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/dsp/echo_bands.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/models/analyzer_models.dart';

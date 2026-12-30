@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="meter"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_meter"
+        android:shortcutShortLabel="@string/shortcut_meter">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tonebench.app"
+            android:targetClass="com.tonebench.app.MainActivity">
+            <extra android:name="shortcut" android:value="meter" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="noise_log"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_noise_log"
+        android:shortcutShortLabel="@string/shortcut_noise_log">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tonebench.app"
+            android:targetClass="com.tonebench.app.MainActivity">
+            <extra android:name="shortcut" android:value="noise_log" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="tuner"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tuner"
+        android:shortcutShortLabel="@string/shortcut_tuner">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.tonebench.app"
+            android:targetClass="com.tonebench.app.MainActivity">
+            <extra android:name="shortcut" android:value="tuner" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -1,4 +1,15 @@
-ToneBench gör din telefon till verktyg för att mäta ljud. Inga annonser, ingen spårning, och ljudet stannar i telefonen.
+Decibelmätare, spektrumanalysator, stämapparat och bullerlogg i en app. ToneBench gör din telefon till verktyg för att mäta ljud. Inga annonser, ingen spårning, och ljudet stannar i telefonen.
+
+LOGGA BULLER HELA NATTEN
+• Fortsätter mäta med skärmen av och noterar tiden för varje högt ljud
+• Tyst avisering med vibration när din gräns passeras
+• Sparar bara nivåer, aldrig ljudet. Dela som PDF eller tabell
+• Notera musik, röster, steg eller en hund med ett tryck, med exakt tid
+
+FLER VERKTYG
+• Stämapparat för gitarr, bas, ukulele, fiol och cello
+• Matcha vänster och höger högtalare, hitta rundgång på scenen
+• Vänd skärmen upp och ner för att rikta mikrofonen mot ljudet
 
 SE LJUD I REALTID
 • Spektrum med medelvärde och toppar

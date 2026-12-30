@@ -1,4 +1,15 @@
-ToneBench macht dein Handy zu einem Satz von Klangmessgeräten. Ohne Werbung, ohne Tracking, und dein Klang bleibt auf dem Handy.
+Dezibel-Messgerät, Spektrumanalysator, Stimmgerät und Lärmprotokoll in einer App. ToneBench macht dein Handy zu einem Satz von Klangmessgeräten. Ohne Werbung, ohne Tracking, und dein Klang bleibt auf dem Handy.
+
+LÄRM DIE GANZE NACHT AUFZEICHNEN
+• Misst bei ausgeschaltetem Bildschirm weiter und notiert die Uhrzeit lauter Momente
+• Stumme Meldung mit Vibration, wenn dein Grenzwert überschritten wird
+• Speichert nur Pegelwerte, nie den Ton. Als PDF oder Tabelle teilen
+• Mit einem Tippen Musik, Stimmen, Schritte oder einen Hund mit Uhrzeit notieren
+
+WEITERE WERKZEUGE
+• Stimmgerät für Gitarre, Bass, Ukulele, Geige und Cello
+• Linken und rechten Lautsprecher angleichen, Rückkopplung auf der Bühne finden
+• Anzeige auf den Kopf stellen, um das Mikrofon auf den Schall zu richten
 
 KLANG LIVE SEHEN
 • Spektrum mit Durchschnitts- und Spitzenlinie

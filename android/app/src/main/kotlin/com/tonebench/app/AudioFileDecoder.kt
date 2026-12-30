@@ -1,4 +1,4 @@
-package com.tonebench.analyzer
+package com.tonebench.app
 
 import android.media.AudioFormat
 import android.media.MediaCodec

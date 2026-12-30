@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/dsp/sweep_check.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -139,7 +139,7 @@ class _RoomPanelState extends State<RoomPanel> {
       final noMic = last.failure == SweepFailure.noMicrophone;
       return NoticeBar(
         theme: t,
-        icon: Icons.error_outline_sharp,
+        icon: Icons.error_outline_rounded,
         text: sweepFailureText(last.failure!),
         color: t.danger,
         actionLabel: noMic ? tr('Use mic') : null,
@@ -151,17 +151,17 @@ class _RoomPanelState extends State<RoomPanel> {
       SweepQuality.good => (
         tr('Saved. The sweep was loud and clear.'),
         t.success,
-        Icons.check_circle_outline_sharp,
+        Icons.check_circle_outline_rounded,
       ),
       SweepQuality.noisy => (
         tr('Saved, but the room was noisy. A louder sweep will be more accurate.'),
         t.warning,
-        Icons.warning_amber_sharp,
+        Icons.warning_amber_rounded,
       ),
       SweepQuality.clipped => (
         tr('Saved, but the sound was too loud for the microphone. Lower the volume and repeat.'),
         t.warning,
-        Icons.warning_amber_sharp,
+        Icons.warning_amber_rounded,
       ),
       null => (
         tr('Saved a demo result. It does not describe your room.'),
@@ -255,7 +255,7 @@ class _RoomPanelState extends State<RoomPanel> {
             ),
           ),
           Text(tr('Measurements'), style: TextStyle(color: t.textSecondary, fontSize: 14)),
-          Icon(Icons.chevron_right_sharp, color: t.textSecondary, size: 20),
+          Icon(Icons.chevron_right_rounded, color: t.textSecondary, size: 20),
         ],
       ),
     ),
@@ -422,7 +422,7 @@ class _RoomPanelState extends State<RoomPanel> {
       child: Row(
         children: [
           _menu<OutputChannel>(
-            Icons.speaker_sharp,
+            Icons.speaker_rounded,
             tr('Speaker'),
             OutputChannel.values,
             s.sweepChannel,
@@ -442,14 +442,14 @@ class _RoomPanelState extends State<RoomPanel> {
             const SizedBox(width: 6),
             AppChip(
               theme: t,
-              icon: Icons.fullscreen_sharp,
+              icon: Icons.fullscreen_rounded,
               label: tr('Full screen'),
               onTap: widget.onFullChart,
             ),
             const SizedBox(width: 6),
             AppChip(
               theme: t,
-              icon: Icons.touch_app_sharp,
+              icon: Icons.touch_app_rounded,
               label: tr('Read values'),
               selected: _cursor,
               onTap: () => setState(() => _cursor = !_cursor),
@@ -458,7 +458,7 @@ class _RoomPanelState extends State<RoomPanel> {
               const SizedBox(width: 6),
               AppChip(
                 theme: t,
-                icon: widget.billing.isPro ? Icons.gradient_sharp : Icons.lock_outline_sharp,
+                icon: widget.billing.isPro ? Icons.gradient_rounded : Icons.lock_outline_rounded,
                 label: tr('Shade uncertain parts'),
                 selected: widget.billing.isPro && s.shadeUnreliable,
                 onTap: _toggleShading,
@@ -468,7 +468,7 @@ class _RoomPanelState extends State<RoomPanel> {
               const SizedBox(width: 6),
               AppChip(
                 theme: t,
-                icon: Icons.stacked_bar_chart_sharp,
+                icon: Icons.stacked_bar_chart_rounded,
                 label: tr('Echo time by pitch'),
                 onTap: () => openPage<void>(
                   context,
@@ -478,7 +478,7 @@ class _RoomPanelState extends State<RoomPanel> {
               const SizedBox(width: 6),
               AppChip(
                 theme: t,
-                icon: Icons.show_chart_sharp,
+                icon: Icons.show_chart_rounded,
                 label: tr('Waveform'),
                 selected: _mode == ImpulseDisplayMode.linear,
                 onTap: () => setState(
@@ -499,7 +499,7 @@ class _RoomPanelState extends State<RoomPanel> {
     height: 50,
     child: FilledButton.icon(
       onPressed: _measure,
-      icon: const Icon(Icons.play_arrow_sharp),
+      icon: const Icon(Icons.play_arrow_rounded),
       label: Text(
         engine.settings.useDemoMode ? tr('Run a demo sweep') : tr('Play sweep and measure'),
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),

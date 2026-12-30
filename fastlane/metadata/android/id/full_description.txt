@@ -1,4 +1,15 @@
-ToneBench mengubah ponsel menjadi alat ukur suara. Tanpa iklan, tanpa pelacakan, dan suara tetap di ponsel Anda.
+Pengukur desibel, penganalisis spektrum, penyetem, dan log kebisingan dalam satu aplikasi. ToneBench mengubah ponsel menjadi alat ukur suara. Tanpa iklan, tanpa pelacakan, dan suara tetap di ponsel Anda.
+
+CATAT KEBISINGAN SEMALAMAN
+• Tetap mengukur saat layar mati dan mencatat jam setiap suara keras
+• Notifikasi senyap dengan getaran saat melewati batas Anda
+• Hanya menyimpan angka, tidak pernah suaranya. Bagikan PDF atau tabel
+• Catat musik, suara orang, langkah kaki, atau anjing dengan sekali ketuk, lengkap dengan waktunya
+
+ALAT LAINNYA
+• Penyetem gitar, bas, ukulele, biola, dan selo
+• Samakan speaker kiri dan kanan, temukan dengingan di panggung
+• Tampilan terbalik agar mikrofon mengarah ke suara
 
 LIHAT SUARA LANGSUNG
 • Spektrum dengan garis rata-rata dan puncak

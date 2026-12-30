@@ -1,4 +1,15 @@
-ToneBench transforme votre téléphone en outils de mesure du son. Sans pub, sans pistage, et le son reste sur votre téléphone.
+Sonomètre en décibels, analyseur de spectre, accordeur et journal de bruit dans une seule appli. ToneBench transforme votre téléphone en outils de mesure du son. Sans pub, sans pistage, et le son reste sur votre téléphone.
+
+RELEVEZ LE BRUIT TOUTE LA NUIT
+• Continue de mesurer écran éteint et note l’heure de chaque moment bruyant
+• Alerte silencieuse avec vibration quand votre limite est dépassée
+• N’enregistre que les niveaux, jamais le son. Partagez un PDF ou un tableau
+• Notez d’un geste musique, voix, pas ou chien, avec l’heure exacte
+
+PLUS D’OUTILS
+• Accordeur pour guitare, basse, ukulélé, violon et violoncelle
+• Équilibrez les enceintes gauche et droite, trouvez le larsen sur scène
+• Affichage retourné pour diriger le micro vers le son
 
 VOIR LE SON EN DIRECT
 • Spectre avec lignes de moyenne et de pics

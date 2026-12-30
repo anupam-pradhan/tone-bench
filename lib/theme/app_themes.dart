@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StudioThemePreset {
   const StudioThemePreset({
@@ -58,6 +58,8 @@ class StudioThemePreset {
       onPrimary: isDark ? const Color(0xFF17181A) : Colors.white,
       secondary: secondary,
       onSecondary: isDark ? const Color(0xFF140D04) : Colors.white,
+      secondaryContainer: surfaceElevated,
+      onSecondaryContainer: textPrimary,
       error: danger,
       onError: Colors.white,
       surface: surface,
@@ -95,31 +97,33 @@ class StudioThemePreset {
         inactiveTrackColor: border,
         thumbColor: primary,
         overlayColor: primary.withValues(alpha: 0.16),
-        trackHeight: 3.0,
+        trackHeight: 6,
         thumbShape: const FaderThumb(),
-        trackShape: const RectangularSliderTrackShape(),
+        trackShape: const RoundedRectSliderTrackShape(),
       ),
-      filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: _square)),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: _control, textStyle: _label),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          shape: _square,
+          shape: _control,
           foregroundColor: textPrimary,
           side: BorderSide(color: textMuted),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(shape: _square, foregroundColor: textPrimary),
+        style: TextButton.styleFrom(shape: _control, foregroundColor: textPrimary),
       ),
-      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: _square)),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(shape: _control)),
       popupMenuTheme: PopupMenuThemeData(
         color: surfaceElevated,
         surfaceTintColor: Colors.transparent,
-        shape: _square,
+        shape: _control,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: textPrimary,
         contentTextStyle: TextStyle(fontFamily: 'Barlow', color: background, fontSize: 14),
-        shape: _square,
+        shape: _control,
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
@@ -138,30 +142,36 @@ class StudioThemePreset {
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-          side: BorderSide(color: border),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
-          side: BorderSide(color: border),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
     );
   }
 }
 
-const _square = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(3)));
+/// Corner sizes. Large areas are rounder than the controls inside them.
+class AppRadius {
+  AppRadius._();
+  static const double card = 20;
+  static const double control = 14;
+}
+
+const _control = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppRadius.control)),
+);
+const _label = TextStyle(fontFamily: 'Barlow', fontSize: 16, fontWeight: FontWeight.w600);
 
 /// A slider handle shaped like the fader on a mixing desk.
 class FaderThumb extends SliderComponentShape {
   const FaderThumb();
 
   @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(12, 24);
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) => const Size(14, 26);
 
   @override
   void paint(
@@ -181,14 +191,14 @@ class FaderThumb extends SliderComponentShape {
     final canvas = context.canvas;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: center, width: 12, height: 24),
-        const Radius.circular(2),
+        Rect.fromCenter(center: center, width: 14, height: 26),
+        const Radius.circular(7),
       ),
       Paint()..color = sliderTheme.thumbColor!,
     );
     canvas.drawLine(
-      center.translate(0, -7),
-      center.translate(0, 7),
+      center.translate(0, -5),
+      center.translate(0, 5),
       Paint()
         ..color = const Color(0x99000000)
         ..strokeWidth = 1.5,

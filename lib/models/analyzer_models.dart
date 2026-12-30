@@ -1,16 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AnalyzerMode {
-  rta('RTA', Icons.show_chart_sharp),
-  spectrogram('Waterfall', Icons.waves_sharp),
-  scope('Scope', Icons.ssid_chart_sharp),
-  sweep('Sweep', Icons.graphic_eq_sharp),
-  impulse('Impulse', Icons.timeline_sharp),
-  meter('Meter', Icons.speed_sharp),
-  lab('Lab', Icons.science_sharp);
+  rta('RTA', Icons.show_chart_rounded),
+  spectrogram('Waterfall', Icons.waves_rounded),
+  scope('Scope', Icons.ssid_chart_rounded),
+  sweep('Sweep', Icons.graphic_eq_rounded),
+  impulse('Impulse', Icons.timeline_rounded),
+  meter('Meter', Icons.speed_rounded),
+  lab('Lab', Icons.science_rounded);
 
   const AnalyzerMode(this.label, this.icon);
   final String label;
@@ -454,6 +454,7 @@ class AppSettings {
     this.roomHeightM = 2.7,
     this.showRoomModeOverlay = false,
     this.keepScreenOn = true,
+    this.upsideDown = false,
     this.inputDeviceId = '',
     this.activeProjectId = '',
     this.rawMicrophone = true,
@@ -504,6 +505,9 @@ class AppSettings {
   final double roomHeightM;
   final bool showRoomModeOverlay;
   final bool keepScreenOn;
+
+  /// Shows the app turned over, so the microphone can point at the sound.
+  final bool upsideDown;
 
   /// Empty means the phone chooses the microphone.
   final String inputDeviceId;
@@ -573,6 +577,7 @@ class AppSettings {
     double? roomHeightM,
     bool? showRoomModeOverlay,
     bool? keepScreenOn,
+    bool? upsideDown,
     String? inputDeviceId,
     String? activeProjectId,
     bool? rawMicrophone,
@@ -623,6 +628,7 @@ class AppSettings {
       roomHeightM: roomHeightM ?? this.roomHeightM,
       showRoomModeOverlay: showRoomModeOverlay ?? this.showRoomModeOverlay,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      upsideDown: upsideDown ?? this.upsideDown,
       inputDeviceId: inputDeviceId ?? this.inputDeviceId,
       activeProjectId: activeProjectId ?? this.activeProjectId,
       rawMicrophone: rawMicrophone ?? this.rawMicrophone,
@@ -675,6 +681,7 @@ class AppSettings {
     'roomHeightM': roomHeightM,
     'showRoomModeOverlay': showRoomModeOverlay,
     'keepScreenOn': keepScreenOn,
+    'upsideDown': upsideDown,
     'inputDeviceId': inputDeviceId,
     'activeProjectId': activeProjectId,
     'rawMicrophone': rawMicrophone,
@@ -757,6 +764,7 @@ class AppSettings {
       roomHeightM: (json['roomHeightM'] as num?)?.toDouble() ?? 2.7,
       showRoomModeOverlay: json['showRoomModeOverlay'] as bool? ?? false,
       keepScreenOn: json['keepScreenOn'] as bool? ?? true,
+      upsideDown: json['upsideDown'] as bool? ?? false,
       inputDeviceId: json['inputDeviceId'] as String? ?? '',
       activeProjectId: json['activeProjectId'] as String? ?? '',
       rawMicrophone: json['rawMicrophone'] as bool? ?? true,

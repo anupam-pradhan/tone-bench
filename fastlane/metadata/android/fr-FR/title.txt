@@ -1,1 +1,1 @@
-ToneBench : analyse du son
+ToneBench : sonomètre décibel

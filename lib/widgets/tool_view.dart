@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:tonebench/dsp/acoustics_lab.dart';
 import 'package:tonebench/dsp/audio_clip.dart';
@@ -15,29 +15,102 @@ import 'package:tonebench/services/clip_service.dart';
 import 'package:tonebench/services/export_service.dart';
 import 'package:tonebench/services/session_logger.dart';
 import 'package:tonebench/theme/app_themes.dart';
+import 'package:tonebench/widgets/feedback_view.dart';
+import 'package:tonebench/widgets/noise_log_view.dart';
 import 'package:tonebench/widgets/response_chart.dart';
+import 'package:tonebench/widgets/speaker_match_view.dart';
+import 'package:tonebench/widgets/tuner_view.dart';
 import 'package:tonebench/widgets/ui_kit.dart';
 
+enum ToolGroup {
+  everyday('Everyday'),
+  speakers('Speakers and rooms'),
+  analysis('Closer look');
+
+  const ToolGroup(this.title);
+  final String title;
+
+  List<LabTool> get tools => [
+    for (final t in LabTool.values)
+      if (t.group == this) t,
+  ];
+}
+
 enum LabTool {
+  noiseLog(
+    'Noise log',
+    'Record loudness over time, also with the screen off',
+    Icons.nights_stay_outlined,
+    ToolGroup.everyday,
+  ),
+  tuner(
+    'Tuner',
+    'Tune a guitar, bass, ukulele, violin or cello',
+    Icons.music_note_rounded,
+    ToolGroup.everyday,
+  ),
+  rpm(
+    'Engine and fan speed',
+    'Estimate RPM from the sound',
+    Icons.cyclone_rounded,
+    ToolGroup.everyday,
+  ),
+  speakerMatch(
+    'Match speakers',
+    'Make left and right equally loud',
+    Icons.speaker_group_rounded,
+    ToolGroup.speakers,
+  ),
   roomModes(
     'Room resonances',
     'Find the bass tones your room exaggerates',
     Icons.meeting_room_outlined,
+    ToolGroup.speakers,
   ),
-  rpm('Engine and fan speed', 'Estimate RPM from the sound', Icons.cyclone_sharp),
-  distortion('Distortion', 'See overtones a speaker adds to a test tone', Icons.blur_on_sharp),
-  bands('31 bands', 'Read the level of each third of an octave', Icons.table_rows_outlined),
-  noiseLog('Noise log', 'Record loudness over time', Icons.history_sharp),
-  autoEq('Automatic EQ', 'Turn a sweep into filter settings', Icons.auto_fix_high_sharp),
-  audioFile('Audio file', 'Check a recording or a song', Icons.audio_file_outlined);
+  distortion(
+    'Distortion',
+    'See overtones a speaker adds to a test tone',
+    Icons.blur_on_rounded,
+    ToolGroup.speakers,
+  ),
+  autoEq(
+    'Automatic EQ',
+    'Turn a sweep into filter settings',
+    Icons.auto_fix_high_rounded,
+    ToolGroup.speakers,
+  ),
+  feedback(
+    'Feedback finder',
+    'Find the tone when a stage microphone rings',
+    Icons.campaign_rounded,
+    ToolGroup.speakers,
+  ),
+  bands(
+    '31 bands',
+    'Read the level of each third of an octave',
+    Icons.bar_chart_rounded,
+    ToolGroup.analysis,
+  ),
+  audioFile(
+    'Audio file',
+    'Check a recording or a song',
+    Icons.audio_file_outlined,
+    ToolGroup.analysis,
+  );
 
-  const LabTool(this.title, this.description, this.icon);
+  const LabTool(this.title, this.description, this.icon, this.group);
   final String title;
   final String description;
   final IconData icon;
+  final ToolGroup group;
 
   bool get needsPro => this == autoEq || this == audioFile;
-  bool get usesLiveSound => this == rpm || this == distortion || this == bands || this == noiseLog;
+  bool get usesLiveSound =>
+      group == ToolGroup.everyday ||
+      this == speakerMatch ||
+      this == feedback ||
+      this == distortion ||
+      this == bands;
 }
 
 class ToolView extends StatelessWidget {
@@ -60,7 +133,10 @@ class ToolView extends StatelessWidget {
     LabTool.rpm => _Rpm(engine, theme),
     LabTool.distortion => _Distortion(engine, theme),
     LabTool.bands => _Bands(engine, theme),
-    LabTool.noiseLog => _NoiseLog(logger, theme),
+    LabTool.noiseLog => NoiseLogView(engine: engine, logger: logger, theme: theme),
+    LabTool.tuner => TunerView(engine: engine, theme: theme),
+    LabTool.feedback => FeedbackView(engine: engine, theme: theme),
+    LabTool.speakerMatch => SpeakerMatchView(engine: engine, theme: theme),
     LabTool.autoEq => _AutoEq(engine, theme),
     LabTool.audioFile => _AudioFile(engine, theme),
   };
@@ -440,108 +516,6 @@ class _LevelRow extends StatelessWidget {
   );
 }
 
-class _NoiseLog extends StatelessWidget {
-  const _NoiseLog(this.logger, this.t);
-  final SessionLogger logger;
-  final StudioThemePreset t;
-
-  static String _length(double sec) {
-    final s = sec.round();
-    return s >= 3600
-        ? '${s ~/ 3600}:${(s ~/ 60 % 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}'
-        : '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: logger,
-    builder: (context, _) {
-      final on = logger.isRecording;
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            tr(
-              'Saves the loudness once a second. Only numbers are saved, not the sound. Keep ToneBench open while it runs.',
-            ),
-            style: _body(t),
-          ),
-          const SizedBox(height: 14),
-          AppCard(
-            theme: t,
-            accent: on ? t.danger : null,
-            child: Column(
-              children: [
-                if (on)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(_length(logger.activeDurationSec), style: _number(t, size: 34)),
-                  ),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: FilledButton.icon(
-                    onPressed: on ? logger.stopAndSave : logger.startSession,
-                    icon: Icon(on ? Icons.stop_sharp : Icons.fiber_manual_record_sharp),
-                    label: Text(on ? tr('Stop and save') : tr('Start noise log')),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SectionTitle(tr('Saved logs'), theme: t),
-          if (logger.sessions.isEmpty) Text(tr('Nothing saved here yet'), style: _body(t)),
-          for (final s in logger.sessions)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: AppCard(
-                theme: t,
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.name,
-                            style: TextStyle(
-                              color: t.textPrimary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            tr('{time} long. Average {avg} dB, highest {max} dB', {
-                              'time': _length(s.durationSec),
-                              'avg': s.laeqDb.round(),
-                              'max': s.maxDb.round(),
-                            }),
-                            style: _body(t),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: tr('Share values (CSV)'),
-                      onPressed: () => _share(context, logger.exportSessionCsv(s)),
-                      icon: Icon(Icons.ios_share_sharp, color: t.primary),
-                    ),
-                    IconButton(
-                      tooltip: tr('Delete'),
-                      onPressed: () => logger.deleteSession(s.id),
-                      icon: Icon(Icons.delete_outline_sharp, color: t.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      );
-    },
-  );
-}
-
 class _AutoEq extends StatelessWidget {
   const _AutoEq(this.engine, this.t);
   final AudioEngine engine;
@@ -663,7 +637,7 @@ class _AutoEq extends StatelessWidget {
             children: [
               AppChip(
                 theme: t,
-                icon: Icons.copy_sharp,
+                icon: Icons.copy_rounded,
                 label: tr('Copy'),
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: text));
@@ -672,7 +646,7 @@ class _AutoEq extends StatelessWidget {
               ),
               AppChip(
                 theme: t,
-                icon: Icons.ios_share_sharp,
+                icon: Icons.ios_share_rounded,
                 label: tr('Share for Equalizer APO'),
                 onTap: () => _share(
                   context,
@@ -685,7 +659,7 @@ class _AutoEq extends StatelessWidget {
               ),
               AppChip(
                 theme: t,
-                icon: Icons.waves_sharp,
+                icon: Icons.waves_rounded,
                 label: tr('Share for convolution players'),
                 onTap: () => _shareConvolution(context, bands),
               ),
@@ -737,6 +711,10 @@ class _AudioFileState extends State<_AudioFile> {
   }
 
   Future<void> _replay() async {
+    if (widget.engine.isLoggingNoise) {
+      showMessage(context, tr('A noise log is running. Stop it first.'));
+      return;
+    }
     Navigator.of(context).popUntil((r) => r.isFirst);
     await widget.engine.openClip(_clip!);
   }
@@ -767,7 +745,7 @@ class _AudioFileState extends State<_AudioFile> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.folder_open_sharp),
+                : const Icon(Icons.folder_open_rounded),
             label: Text(clip == null ? tr('Choose a file') : tr('Choose another file')),
           ),
         ),
@@ -815,7 +793,7 @@ class _AudioFileState extends State<_AudioFile> {
             height: 50,
             child: OutlinedButton.icon(
               onPressed: _replay,
-              icon: const Icon(Icons.play_arrow_sharp),
+              icon: const Icon(Icons.play_arrow_rounded),
               label: Text(tr('Play it on the live charts')),
             ),
           ),

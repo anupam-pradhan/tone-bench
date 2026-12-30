@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/dsp/curve_math.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -96,7 +96,7 @@ class _ComparePageState extends State<ComparePage> {
                   Text(x, style: AppThemes.monoStyle.copyWith(color: t.slowLine, fontSize: 14)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Icon(Icons.arrow_forward_sharp, size: 16, color: t.textMuted),
+                    child: Icon(Icons.arrow_forward_rounded, size: 16, color: t.textMuted),
                   ),
                   Text(y, style: AppThemes.monoStyle.copyWith(color: t.fastLine, fontSize: 14)),
                 ],
@@ -170,7 +170,7 @@ class _ComparePageState extends State<ComparePage> {
             style: TextStyle(color: t.textPrimary, fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ),
-        const Icon(Icons.unfold_more_sharp),
+        const Icon(Icons.unfold_more_rounded),
       ],
     ),
   );

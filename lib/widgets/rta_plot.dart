@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/dsp/acoustics_lab.dart';
 import 'package:tonebench/dsp/dsp_engine.dart';
 import 'package:tonebench/l10n/tr.dart';
@@ -254,7 +254,7 @@ class _RtaPlotState extends State<RtaPlot> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.zoom_out_map_sharp, size: 13, color: widget.theme.primary),
+                            Icon(Icons.zoom_out_map_rounded, size: 13, color: widget.theme.primary),
                             const SizedBox(width: 4),
                             Text(
                               tr('Reset zoom'),

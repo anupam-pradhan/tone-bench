@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tonebench/l10n/tr.dart';
 import 'package:tonebench/services/audio_engine.dart';
 import 'package:tonebench/services/export_service.dart';
@@ -34,7 +34,7 @@ class ReplayBar extends StatelessWidget {
                 tooltip: engine.isPaused ? tr('Play') : tr('Pause'),
                 onPressed: engine.togglePause,
                 icon: Icon(
-                  engine.isPaused ? Icons.play_circle_sharp : Icons.pause_circle_sharp,
+                  engine.isPaused ? Icons.play_circle_rounded : Icons.pause_circle_rounded,
                   color: t.primary,
                   size: 30,
                 ),
@@ -64,12 +64,12 @@ class ReplayBar extends StatelessWidget {
                     showMessage(context, tr('The file could not be shared. Please try again.'));
                   }
                 },
-                icon: Icon(Icons.ios_share_sharp, color: t.textSecondary, size: 20),
+                icon: Icon(Icons.ios_share_rounded, color: t.textSecondary, size: 20),
               ),
               IconButton(
                 tooltip: tr('Back to live sound'),
                 onPressed: engine.closeReplay,
-                icon: Icon(Icons.close_sharp, color: t.textSecondary, size: 22),
+                icon: Icon(Icons.close_rounded, color: t.textSecondary, size: 22),
               ),
             ],
           ),
