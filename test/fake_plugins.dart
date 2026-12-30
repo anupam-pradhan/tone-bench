@@ -51,6 +51,9 @@ void installFakeAudioPlugins() {
 /// What the pretend microphone hears, by time in seconds. Null plays music.
 double Function(double t)? microphoneHears;
 
+/// The settings the app last started the pretend microphone with.
+Map<Object?, Object?>? lastMicrophoneConfig;
+
 /// A microphone that hears music, or one steady tone.
 void installFakeMicrophone() {
   installFakeAudioPlugins();
@@ -59,6 +62,7 @@ void installFakeMicrophone() {
   messenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.record/messages'), (
     call,
   ) async {
+    if (call.method == 'startStream') lastMicrophoneConfig = call.arguments as Map;
     if (call.method == 'create') {
       final id = (call.arguments as Map)['recorderId'];
       Timer? feed;

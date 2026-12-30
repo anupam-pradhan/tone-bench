@@ -371,6 +371,9 @@ class AudioEngine extends ChangeNotifier {
         autoGain: false,
         echoCancel: false,
         noiseSuppress: false,
+        // Keep listening while something plays. The default pauses the
+        // microphone for good as soon as our own sweep or tone starts.
+        audioInterruption: AudioInterruptionMode.none,
         androidConfig: AndroidRecordConfig(
           audioSource: await _chosenAudioSource(),
           // The phone-call link of a headset would cut everything above 8 kHz

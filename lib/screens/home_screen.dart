@@ -280,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : engine.isRecordingClip
         ? (tr('Recording {n} s', {'n': engine.recordingSec.floor()}), t.danger)
         : engine.isLoggingNoise
-        ? (tr('Noise log is running'), t.danger)
+        ? (tr('Noise log'), t.danger)
         : engine.isPaused
         ? (tr('Paused'), t.warning)
         : (engine.isDemoActive ? (tr('Demo'), t.warning) : (tr('Listening'), t.success));
