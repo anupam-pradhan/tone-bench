@@ -101,6 +101,7 @@ class _App {
 /// Visits every tab and page. A widget that does not fit fails the test.
 Future<void> _visitEverything(_App app) async {
   final tester = app.tester;
+  await app.tab(HomeTab.sound);
   for (final view in SoundView.values) {
     await app.tap(find.text(tr(view.label)).first);
   }
@@ -155,6 +156,7 @@ void main() {
     final app = _App(tester);
     await app.open(sweep: true);
     expect(find.text('Get Pro'), findsOneWidget);
+    await app.tab(HomeTab.sound);
 
     await app.tap(find.text('Record'));
     expect(find.text('ToneBench Pro'), findsOneWidget);
@@ -192,6 +194,7 @@ void main() {
   testWidgets('full screen hides the controls and Back brings them back', (tester) async {
     final app = _App(tester);
     await app.open();
+    await app.tab(HomeTab.sound);
     await app.tap(find.text('Full screen'));
     expect(find.text('Generator'), findsNothing);
     await tester.binding.handlePopRoute();
